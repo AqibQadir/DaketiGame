@@ -1,3 +1,4 @@
+import '../../../../core/widgets/player_photo.dart';
 import '../../../../core/widgets/game_viewport.dart';
 import '../../../../core/widgets/game_navigation_footer.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ import '../../../game/presentation/controllers/game_controller.dart';
 import '../../../game/domain/models/daketi_game.dart';
 import '../controllers/online_players_provider.dart';
 import '../../../wallet/domain/starting_balance.dart';
+import '../../../friends/domain/friends_controller.dart';
 import '../../../auth/presentation/widgets/account_required_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -143,13 +145,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   onTap: () => Navigator.pushNamed(context, AppRoutes.profile),
                   child: Row(
                     children: [
-                      const CircleAvatar(
+                      CircleAvatar(
                         radius: 20,
-                        backgroundColor: Color(0xFFE0CDB9),
-                        child: Icon(
-                          Icons.person,
-                          color: Color(0xFF4D3324),
-                        ),
+                        backgroundColor: const Color(0xFFE0CDB9),
+                        child: user?.imageUrl == null
+                            ? const Icon(Icons.person, color: Color(0xFF4D3324))
+                            : SizedBox.expand(
+                                child: ClipOval(
+                                    child: PlayerPhoto(url: user!.imageUrl))),
                       ),
                       const SizedBox(width: 8),
                       Column(
@@ -183,10 +186,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  buildCounter(
-                    icon: Icons.monetization_on,
-                    value: balance.coins.toString(),
-                  ),
+                  GestureDetector(
+                      onTap: () =>
+                          Navigator.pushNamed(context, AppRoutes.wallet),
+                      child: buildCounter(
+                        icon: Icons.monetization_on,
+                        value: balance.coinLabel,
+                      )),
                   const SizedBox(width: 10),
                   buildCounter(
                     icon: Icons.account_balance_wallet,
@@ -196,6 +202,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
             const GameNavigationFooter(),
+            if (auth.isAuthenticated &&
+                (ref.watch(friendsProvider).incoming.isNotEmpty ||
+                    ref
+                        .watch(friendsProvider)
+                        .invitations
+                        .any((i) => i.remaining > 0)))
+              Positioned(
+                  right: 65,
+                  bottom: 18,
+                  child: TextButton.icon(
+                      onPressed: () =>
+                          Navigator.pushNamed(context, AppRoutes.friends),
+                      icon: const Icon(Icons.notifications_active, size: 18),
+                      label: Text(
+                          '${ref.watch(friendsProvider).incoming.length + ref.watch(friendsProvider).invitations.where((i) => i.remaining > 0).length} new'))),
             Positioned(
               right: 18,
               bottom: 18,

@@ -1,3 +1,4 @@
+import 'match_outcome.dart';
 import 'game_card.dart';
 import 'game_player.dart';
 
@@ -19,6 +20,10 @@ class DaketiGame {
     required this.round,
     required this.protectedValues,
     required this.winner,
+    this.city,
+    this.stage,
+    this.entryFee = 0,
+    this.opening,
   });
 
   final String gameId;
@@ -35,6 +40,29 @@ class DaketiGame {
   final int round;
   final List<String> protectedValues;
   final String? winner;
+  final String? city, stage;
+  final int entryFee;
+  final OpeningDraw? opening;
+
+  DaketiGame withPlayers(List<GamePlayer> updated) => DaketiGame(
+      gameId: gameId,
+      status: status,
+      players: updated,
+      maxPlayers: maxPlayers,
+      table: table,
+      deckCount: deckCount,
+      currentTurn: currentTurn,
+      currentPlayerId: currentPlayerId,
+      turnStartTime: turnStartTime,
+      turnTimeLimit: turnTimeLimit,
+      dealer: dealer,
+      round: round,
+      protectedValues: protectedValues,
+      winner: winner,
+      city: city,
+      stage: stage,
+      entryFee: entryFee,
+      opening: opening);
 
   GamePlayer? playerById(String? id) {
     if (id == null) return null;
@@ -74,6 +102,13 @@ class DaketiGame {
           .map((item) => item.toString())
           .toList(growable: false),
       winner: json['winner']?.toString(),
+      opening: json['opening'] is Map
+          ? OpeningDraw.fromJson(
+              (json['opening'] as Map).cast<String, dynamic>())
+          : null,
+      city: json['city']?.toString(),
+      stage: json['stage']?.toString(),
+      entryFee: (json['entryFee'] as num?)?.toInt() ?? 0,
     );
   }
 }

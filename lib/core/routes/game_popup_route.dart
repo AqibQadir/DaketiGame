@@ -28,65 +28,69 @@ class GamePopupRoute<T> extends PopupRoute<T> {
   @override
   Duration get reverseTransitionDuration => Duration.zero;
 
+  void _close(BuildContext context) {
+    final navigator = Navigator.of(context);
+    if (settings.name == AppRoutes.results) {
+      ProviderScope.containerOf(context, listen: false)
+          .read(gameControllerProvider.notifier)
+          .resetSession();
+      navigator.pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+    } else if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushNamedAndRemoveUntil(AppRoutes.welcome, (_) => false);
+    }
+  }
+
   @override
   Widget buildPage(BuildContext context, Animation<double> animation,
           Animation<double> secondaryAnimation) =>
-      SafeArea(
-        child: Center(
-            child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1100),
-            child: AspectRatio(
-              aspectRatio: 844 / 442,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(22),
-                child: Material(
-                  color: Colors.transparent,
-                  child: Stack(children: [
-                    Positioned(
-                        left: 0,
-                        right: 0,
-                        top: 52,
-                        bottom: 0,
-                        child: Theme(
-                            data: Theme.of(context).copyWith(
-                                scaffoldBackgroundColor: Colors.transparent),
-                            child: child)),
-                    Positioned(
-                        top: 5,
-                        right: 5,
-                        child: IconButton(
-                          tooltip: 'Close popup',
-                          onPressed: () {
-                            final navigator = Navigator.of(context);
-                            if (settings.name == AppRoutes.results) {
-                              ProviderScope.containerOf(context, listen: false)
-                                  .read(gameControllerProvider.notifier)
-                                  .resetSession();
-                              navigator.pushNamedAndRemoveUntil(
-                                  AppRoutes.home, (_) => false);
-                              return;
-                            }
-                            if (navigator.canPop()) {
-                              navigator.pop();
-                            } else {
-                              navigator.pushNamedAndRemoveUntil(
-                                  AppRoutes.welcome, (_) => false);
-                            }
-                          },
-                          icon: const Icon(Icons.close_rounded,
-                              color: Color(0xFFFFD699)),
-                          style: IconButton.styleFrom(
-                              backgroundColor: const Color(0xFF30251B)),
-                        )),
-                  ]),
+      PopScope(
+          canPop: settings.name != AppRoutes.results,
+          onPopInvokedWithResult: (didPop, result) {
+            if (!didPop && settings.name == AppRoutes.results) _close(context);
+          },
+          child: SafeArea(
+            child: Center(
+                child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1100),
+                child: AspectRatio(
+                  aspectRatio: 844 / 442,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: Stack(children: [
+                        Positioned(
+                            left: 0,
+                            right: 0,
+                            top: 52,
+                            bottom: 0,
+                            child: Theme(
+                                data: Theme.of(context).copyWith(
+                                    scaffoldBackgroundColor:
+                                        Colors.transparent),
+                                child: child)),
+                        Positioned(
+                            top: 5,
+                            right: 5,
+                            child: IconButton(
+                              tooltip: 'Close popup',
+                              onPressed: () => _close(context),
+                              icon: const Icon(Icons.close_rounded,
+                                  color: Color(0xFFFFD699)),
+                              style: IconButton.styleFrom(
+                                  backgroundColor: const Color(0xFF30251B)),
+                            )),
+                      ]),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-        )),
-      );
+            )),
+          ));
 
   @override
   Widget buildTransitions(BuildContext context, Animation<double> animation,

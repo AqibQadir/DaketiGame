@@ -57,14 +57,30 @@ class GameRestClient {
   Future<CreatedGame> createMultiplayerRoom({
     required String playerName,
     int maxPlayers = 4,
+    String? city,
+    String? stage,
+    String? token,
   }) async {
+    if ((city == null) != (stage == null)) {
+      throw const GameApiException('Select both a city and a stage.');
+    }
+    if (city != null && (token == null || token.isEmpty)) {
+      throw const GameApiException('Sign in to play for coins.',
+          code: 'LOGIN_REQUIRED');
+    }
     final response = await _client
         .post(
           Uri.parse('$baseUrl/api/game/multiplayer'),
-          headers: const {'Content-Type': 'application/json'},
+          headers: {
+            'Content-Type': 'application/json',
+            if (token != null && token.isNotEmpty)
+              'Authorization': 'Bearer $token'
+          },
           body: jsonEncode({
             'playerName': playerName,
             'maxPlayers': maxPlayers,
+            if (city != null) 'city': city,
+            if (stage != null) 'stage': stage
           }),
         )
         .timeout(const Duration(seconds: 15));
@@ -101,6 +117,7 @@ class GameRestClient {
       throw GameApiException(
         data['error']?.toString() ?? 'Game server request failed.',
         statusCode: response.statusCode,
+        code: data['code']?.toString(),
       );
     }
     if (data['success'] == false) {

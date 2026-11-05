@@ -32,6 +32,6 @@ extension TableRoomDetails on TableRoom {
       };
   bool get locked => false;
   String get imageAsset => 'assets/images/cities/${artwork}_table.png';
-  String backgroundAsset({required bool portrait}) =>
-      'assets/images/cities/${artwork}_${portrait ? "portrait" : "landscape"}.png';
+  String backgroundAsset({required bool portrait, bool dark = false}) =>
+      'assets/images/cities/${artwork}_${portrait ? (dark ? "portrait_dark" : "portrait") : "landscape"}.png';
 }

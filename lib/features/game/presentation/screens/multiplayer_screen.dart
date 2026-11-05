@@ -6,6 +6,7 @@ import '../widgets/room_code_input.dart';
 import '../widgets/room_city_picker.dart';
 import '../controllers/custom_room_details.dart';
 import '../../../tables/domain/table_room.dart';
+import '../../../tables/domain/city_progression.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/routes/app_routes.dart';
@@ -37,6 +38,7 @@ class _MultiplayerScreenState extends ConsumerState<MultiplayerScreen> {
   final roomForm = GlobalKey<FormState>();
   TableRoom? roomCity;
   int maxPlayers = 4;
+  String stageId = 'silver';
 
   String get playerName => (ref.read(authControllerProvider).user?.name ??
           (widget.initialPlayerName.trim().isNotEmpty
@@ -76,10 +78,26 @@ class _MultiplayerScreenState extends ConsumerState<MultiplayerScreen> {
       return;
     }
     if (!await ensureIdentity() || !mounted) return;
+    final progress = ref.read(cityProgressionProvider).asData?.value;
+    final stage = progress?.city(roomCity!.artwork)?.stage(stageId);
+    if (stage == null || !stage.unlocked) {
+      _message('This stage is locked or its progress has not loaded.');
+      return;
+    }
+    if (progress!.available < stage.stake) {
+      _message(
+          'You need ${stage.stake - progress.available} more available coins. Complete daily missions to earn coins.');
+      return;
+    }
     final name = playerName;
     final success = await ref
         .read(gameControllerProvider.notifier)
-        .createMultiplayerRoom(playerName: name, maxPlayers: maxPlayers);
+        .createMultiplayerRoom(
+            playerName: name,
+            maxPlayers: maxPlayers,
+            city: roomCity!.artwork,
+            stage: stageId);
+    if (mounted) ref.invalidate(cityProgressionProvider);
     if (mounted && success) {
       final gameId = ref.read(gameControllerProvider).gameId;
       if (gameId != null) {
@@ -135,6 +153,12 @@ class _MultiplayerScreenState extends ConsumerState<MultiplayerScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (!auth.isAuthenticated) return const AccountRequiredScreen();
+    final progression = ref.watch(cityProgressionProvider);
+    final city = progression.asData?.value.city(roomCity?.artwork ?? '');
+    final selectedStage = city?.stage(stageId);
+    final canCreate = selectedStage != null &&
+        selectedStage.unlocked &&
+        (progression.asData?.value.available ?? 0) >= selectedStage.stake;
     final loading = ref.watch(gameControllerProvider).isLoading;
     return Scaffold(
       body: GameBackground(
@@ -181,7 +205,9 @@ class _MultiplayerScreenState extends ConsumerState<MultiplayerScreen> {
                                         isLoading: loading,
                                         width: 126,
                                         fontSize: 14,
-                                        onTap: loading ? null : createRoom),
+                                        onTap: loading || !canCreate
+                                            ? null
+                                            : createRoom),
                                   ]),
                                   const SizedBox(height: 12),
                                   TextFormField(
@@ -233,6 +259,76 @@ class _MultiplayerScreenState extends ConsumerState<MultiplayerScreen> {
                                       enabled: !loading,
                                       onChanged: (city) =>
                                           setState(() => roomCity = city)),
+                                  const SizedBox(height: 12),
+                                  progression.when(
+                                      loading: () =>
+                                          const Text('Loading coin tables…'),
+                                      error: (error, _) => TextButton(
+                                          onPressed: () => ref.invalidate(
+                                              cityProgressionProvider),
+                                          child: const Text(
+                                              'Retry loading coin tables')),
+                                      data: (progress) => Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                Text(
+                                                    '${progress.available} coins available'),
+                                                if (city != null)
+                                                  DropdownButtonFormField<
+                                                          String>(
+                                                      initialValue:
+                                                          city.stage(stageId) ==
+                                                                  null
+                                                              ? null
+                                                              : stageId,
+                                                      decoration:
+                                                          const InputDecoration(
+                                                              labelText:
+                                                                  'Coin table'),
+                                                      isExpanded: true,
+                                                      items: [
+                                                        for (final stage
+                                                            in city.stages)
+                                                          DropdownMenuItem(
+                                                              value: stage.id,
+                                                              enabled: stage
+                                                                      .unlocked &&
+                                                                  progress.available >=
+                                                                      stage
+                                                                          .stake,
+                                                              child: Text(
+                                                                  '${stage.name} • ${stage.stake} coins${!stage.unlocked ? ' • ${stage.gamesRemaining} games to unlock' : progress.available < stage.stake ? ' • insufficient coins' : ''}',
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
+                                                                  style: const TextStyle(
+                                                                      fontSize:
+                                                                          11)))
+                                                      ],
+                                                      onChanged: loading
+                                                          ? null
+                                                          : (value) {
+                                                              if (value !=
+                                                                  null) {
+                                                                setState(() =>
+                                                                    stageId =
+                                                                        value);
+                                                              }
+                                                            }),
+                                                TextButton(
+                                                    onPressed: () =>
+                                                        Navigator.pushNamed(
+                                                            context,
+                                                            AppRoutes
+                                                                .sideQuests),
+                                                    child: const Text(
+                                                        'Earn coins with daily missions')),
+                                                const Text(
+                                                    'Every player must qualify. Stakes are held when everyone is ready.',
+                                                    style: TextStyle(
+                                                        fontSize: 10)),
+                                              ])),
                                   const SizedBox(height: 12),
                                   const Text('PLAYERS',
                                       style: TextStyle(

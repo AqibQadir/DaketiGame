@@ -1,3 +1,7 @@
+import 'package:daketi_phase1_modular/features/friends/domain/friends_controller.dart';
+import 'package:daketi_phase1_modular/features/auth/data/auth_rest_client.dart';
+import 'city_progression_test.dart' show progressionFixture;
+import 'package:daketi_phase1_modular/features/tables/domain/city_progression.dart';
 import 'package:daketi_phase1_modular/features/auth/presentation/controllers/auth_controller.dart';
 import 'profile_setup_gate_test.dart' show FakeAuth;
 import 'package:daketi_phase1_modular/core/routes/app_router.dart';
@@ -62,6 +66,7 @@ class FlowController extends GameController {
 
   int soloCalls = 0;
   int? requestedCapacity;
+  String? requestedCity, requestedStage;
   String? joinedCode;
   @override
   Future<void> loadAvailableActions() async {
@@ -84,8 +89,13 @@ class FlowController extends GameController {
 
   @override
   Future<bool> createMultiplayerRoom(
-      {required String playerName, int maxPlayers = 4}) async {
+      {required String playerName,
+      int maxPlayers = 4,
+      String? city,
+      String? stage}) async {
     requestedCapacity = maxPlayers;
+    requestedCity = city;
+    requestedStage = stage;
     return true;
   }
 
@@ -216,6 +226,12 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final controller = FlowController();
     final container = ProviderContainer(overrides: [
+      friendsProvider.overrideWith((ref) {
+        final api = AuthRestClient(baseUrl: 'https://example.test');
+        ref.onDispose(api.dispose);
+        return FriendsController(api: api, token: null);
+      }),
+      cityProgressionProvider.overrideWith((ref) async => progressionFixture()),
       gameControllerProvider.overrideWith((ref) => controller),
       authControllerProvider.overrideWith((ref) =>
           FakeAuth(const AuthState(token: 'test', isRestoring: false))),
@@ -235,12 +251,18 @@ void main() {
     await tester.pump();
     await tester.enterText(find.byType(TextFormField), 'Friday room');
     await tester.tap(find.text('LAHORE'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('3 PLAYERS'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('3 PLAYERS'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('CREATE ROOM'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('CREATE ROOM'));
     await tester.pumpAndSettle();
     expect(controller.requestedCapacity, 3);
+    expect(controller.requestedCity, 'lahore');
+    expect(controller.requestedStage, 'silver');
     expect(container.read(customRoomDetailsProvider)?.name, 'Friday room');
     expect(container.read(customRoomDetailsProvider)?.city.cityName, 'Lahore');
     expect(find.text('Game opened'), findsOneWidget);

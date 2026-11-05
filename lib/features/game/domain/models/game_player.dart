@@ -13,6 +13,9 @@ class GamePlayer {
     required this.score,
     required this.isConnected,
     required this.isReady,
+    this.userId,
+    this.disconnectedAt,
+    this.forfeited = false,
   });
 
   final String id;
@@ -26,8 +29,27 @@ class GamePlayer {
   final int score;
   final bool isConnected;
   final bool isReady;
+  final String? userId;
+  final int? disconnectedAt;
+  final bool forfeited;
 
   bool get isAi => type == 'ai';
+
+  GamePlayer withReady(bool ready) => GamePlayer(
+      id: id,
+      name: name,
+      type: type,
+      hand: hand,
+      handCount: handCount,
+      stack: stack,
+      stackCount: stackCount,
+      topCard: topCard,
+      score: score,
+      isConnected: isConnected,
+      isReady: ready,
+      userId: userId,
+      disconnectedAt: disconnectedAt,
+      forfeited: forfeited);
 
   factory GamePlayer.fromJson(Map<String, dynamic> json) {
     List<GameCard> cards(Object? value) {
@@ -38,6 +60,9 @@ class GamePlayer {
 
     final topCardId = json['topCard']?.toString();
     return GamePlayer(
+      userId: json['userId']?.toString(),
+      disconnectedAt: (json['disconnectedAt'] as num?)?.toInt(),
+      forfeited: json['forfeited'] == true,
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? 'Player',
       type: json['type']?.toString() ?? 'human',

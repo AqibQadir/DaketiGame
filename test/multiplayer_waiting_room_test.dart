@@ -259,4 +259,107 @@ void main() {
       controller = GameController(restClient: rest, socketService: socket);
     });
   }
+  test(
+      'failed staking clears only named ready flags and survives a stale Ready ack',
+      () async {
+    await join();
+    final pending = controller.sendReady();
+    final bothReady = room();
+    for (final player in bothReady['players'] as List) {
+      player['isReady'] = true;
+    }
+    socket.update('player_ready', bothReady);
+    socket.updates.add(const GameSocketEvent('game_start_failed', {
+      'reason': 'STAKES_NOT_AVAILABLE',
+      'players': [
+        {'playerId': 'p0', 'playerName': 'Ali', 'busy': false, 'shortfall': 180}
+      ],
+    }));
+    expect(controller.state.game!.players[0].isReady, false);
+    expect(controller.state.game!.players[1].isReady, true);
+    expect(controller.state.error, contains('180 more coins'));
+    socket.pendingReady!.complete({'success': true, 'gameState': bothReady});
+    await pending;
+    expect(controller.state.game!.players[0].isReady, false);
+    expect(controller.state.error, contains('180 more coins'));
+    final retry = controller.sendReady();
+    expect(socket.readyCalls, 2);
+    socket.pendingReady!.complete({'success': true, 'gameState': bothReady});
+    await retry;
+    expect(controller.state.error, isNull);
+  });
+
+  test('busy player start failure does not describe a coin shortfall',
+      () async {
+    await join();
+    socket.updates.add(const GameSocketEvent('game_start_failed', {
+      'players': [
+        {'playerId': 'p1', 'playerName': 'Sara', 'busy': true, 'shortfall': 0}
+      ],
+    }));
+    expect(controller.state.error, 'Sara is in another coin match');
+    expect(controller.state.error, isNot(contains('more coins')));
+  });
+  test(
+      'a delayed Ready ack cannot unlock the button during a newer staking retry',
+      () async {
+    await join();
+    final first = controller.sendReady();
+    final firstAck = socket.pendingReady!;
+    socket.updates.add(const GameSocketEvent('game_start_failed', {
+      'players': [
+        {'playerId': 'p0', 'playerName': 'Ali', 'busy': false, 'shortfall': 100}
+      ],
+    }));
+    final second = controller.sendReady();
+    final secondAck = socket.pendingReady!;
+    firstAck.complete({'success': true, 'gameState': room(ready: true)});
+    await first;
+    expect(controller.state.isLoading, true);
+    await controller.sendReady();
+    expect(socket.readyCalls, 2);
+    secondAck.complete({'success': true, 'gameState': room(ready: true)});
+    await second;
+    expect(controller.state.game!.players[0].isReady, true);
+    expect(controller.state.isLoading, false);
+  });
+  test(
+      'disconnect deadline clears on reclaim and forfeit snapshot ends local actions',
+      () async {
+    await join();
+    socket.updates.add(const GameSocketEvent('player_disconnected', {
+      'playerId': 'p1',
+      'playerName': 'Sara',
+      'reconnectDeadline': 12345,
+      'graceSeconds': 30,
+    }));
+    expect(controller.state.reconnectWindows['p1']!.deadline, 12345);
+    final rejoined = room();
+    rejoined['players'][1]['id'] = 'new-p1';
+    socket.update('player_reconnected', rejoined);
+    expect(controller.state.reconnectWindows, isEmpty);
+    final forfeit = room(status: 'playing');
+    forfeit['currentPlayerId'] = 'p0';
+    forfeit['players'][0]['forfeited'] = true;
+    socket.updates.add(GameSocketEvent('player_forfeited', {
+      'playerId': 'p0',
+      'playerName': 'Ali',
+      'stake': 300,
+      'gameState': forfeit,
+    }));
+    expect(controller.state.isCurrentPlayersTurn, false);
+    expect(controller.state.activity, contains('300 coin stake lost'));
+    expect(controller.state.winner, isNull);
+  });
+
+  test('no winner settlement is terminal even without a winner id', () async {
+    await join();
+    socket.updates.add(const GameSocketEvent('game_over', {
+      'settlement': {'outcome': 'no_winner', 'stake': 300, 'stakesReturned': 2},
+      'scores': [],
+    }));
+    expect(controller.state.hasEnded, true);
+    expect(controller.state.settlement!.outcome, 'no_winner');
+    expect(controller.state.reconnectWindows, isEmpty);
+  });
 }

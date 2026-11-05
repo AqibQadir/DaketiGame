@@ -1,3 +1,6 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:daketi_phase1_modular/features/game/presentation/controllers/game_controller.dart';
+import 'multiplayer_game_flow_test.dart' show FlowController;
 import 'package:daketi_phase1_modular/core/routes/app_routes.dart';
 import 'package:daketi_phase1_modular/core/routes/game_popup_route.dart';
 import 'package:flutter/material.dart';
@@ -42,25 +45,53 @@ void main() {
       expect(popup.reverseTransitionDuration, Duration.zero);
     }
   });
-  for (final route in [AppRoutes.menu, AppRoutes.settings, AppRoutes.results]) {
-    testWidgets('$route close returns Home and removes previous game/page',
+  for (final route in [AppRoutes.menu, AppRoutes.settings]) {
+    testWidgets('$route close preserves the previous page and its state',
         (tester) async {
       final nav = GlobalKey<NavigatorState>();
       await tester.pumpWidget(MaterialApp(
-        navigatorKey: nav,
-        routes: {
-          AppRoutes.home: (_) => const Scaffold(body: Text('Home destination'))
-        },
-        home: const Scaffold(body: Text('Previous screen')),
-      ));
+          navigatorKey: nav, home: const Scaffold(body: TextField())));
+      await tester.enterText(find.byType(TextField), 'unsaved input');
       nav.currentState!.push(GamePopupRoute<void>(
           settings: RouteSettings(name: route), child: const SizedBox()));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Close popup'));
       await tester.pumpAndSettle();
-      expect(find.text('Home destination'), findsOneWidget);
-      expect(find.text('Previous screen'), findsNothing);
+      expect(find.text('unsaved input'), findsOneWidget);
       expect(nav.currentState!.canPop(), isFalse);
+    });
+  }
+  for (final systemBack in [false, true]) {
+    testWidgets(
+        'results ${systemBack ? 'Back' : 'close'} clears game and returns Home',
+        (tester) async {
+      final nav = GlobalKey<NavigatorState>();
+      final controller = FlowController();
+      await tester.pumpWidget(ProviderScope(
+          overrides: [gameControllerProvider.overrideWith((ref) => controller)],
+          child: MaterialApp(
+              navigatorKey: nav,
+              routes: {
+                AppRoutes.home: (_) =>
+                    const Scaffold(body: Text('Home destination')),
+              },
+              home: const Scaffold(body: Text('Previous game')))));
+      nav.currentState!.push(GamePopupRoute<void>(
+          settings: const RouteSettings(name: AppRoutes.results),
+          child: const SizedBox()));
+      await tester.pumpAndSettle();
+      if (systemBack) {
+        await tester.binding.handlePopRoute();
+      } else {
+        await tester.tap(find.byTooltip('Close popup'));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Home destination'), findsOneWidget);
+      expect(find.text('Previous game'), findsNothing);
+      expect(nav.currentState!.canPop(), isFalse);
+      expect(controller.state.game, isNull);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
     });
   }
 }

@@ -1,18 +1,24 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
+import 'wallet.dart';
 
-/// Opening allowances for the UI, independent of card/bonus leaderboard scores.
-/// Replace with an authoritative wallet response when that API is supplied.
+/// Guest allowances stay local. Account coins always come from the server.
 class StartingBalance {
-  const StartingBalance({required this.coins, required this.rupees});
+  const StartingBalance(
+      {required this.coins, required this.rupees, this.coinsKnown = true});
   final int coins;
   final int rupees;
+  final bool coinsKnown;
+  String get coinLabel => coinsKnown ? coins.toString() : '—';
 }
 
 final startingBalanceProvider = Provider<StartingBalance>((ref) {
-  final signedIn =
-      ref.watch(authControllerProvider.select((s) => s.isAuthenticated));
-  return signedIn
-      ? const StartingBalance(coins: 500, rupees: 10)
-      : const StartingBalance(coins: 200, rupees: 0);
+  final auth = ref.watch(authControllerProvider);
+  if (!auth.isAuthenticated) {
+    return const StartingBalance(coins: 200, rupees: 0);
+  }
+  final wallet = ref.watch(walletProvider(0)).asData?.value;
+  final coins = wallet?.available ?? auth.user?.coins;
+  return StartingBalance(
+      coins: coins ?? 0, rupees: 10, coinsKnown: coins != null);
 });

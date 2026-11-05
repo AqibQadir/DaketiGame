@@ -1,3 +1,4 @@
+import '../features/tables/domain/city_progression.dart';
 import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,9 @@ import '../features/access/presentation/access_controller.dart';
 import '../core/services/account_links.dart';
 import '../core/services/push_notification_service.dart';
 import '../features/game/presentation/controllers/game_controller.dart';
+import '../features/wallet/domain/wallet.dart';
+import '../features/friends/domain/friends_controller.dart';
+import '../features/friends/presentation/friends_screen.dart';
 
 class DaketiApp extends ConsumerStatefulWidget {
   const DaketiApp({super.key});
@@ -98,6 +102,25 @@ class _DaketiAppState extends ConsumerState<DaketiApp>
         _currentRoute == AppRoutes.splash ||
         _currentRoute == AppRoutes.terms) {
       _pendingPush = payload;
+      return;
+    }
+    if (const {'friend_request', 'friend_request_accepted', 'match_invitation'}
+        .contains(payload['type'])) {
+      final token = ref.read(authControllerProvider).token;
+      if (payload['type'] == 'match_invitation') {
+        final expires = DateTime.tryParse(payload['expiresAt'] ?? '');
+        if (expires == null || !expires.isAfter(DateTime.now())) return;
+      }
+      await ref.read(friendsProvider.notifier).refresh();
+      if (!mounted || ref.read(authControllerProvider).token != token) return;
+      if (payload['opened'] == 'true' && _currentRoute != AppRoutes.game) {
+        navigatorKey.currentState?.pushNamed(AppRoutes.friends,
+            arguments: payload['type'] == 'match_invitation'
+                ? FriendsTab.invitations
+                : payload['type'] == 'friend_request'
+                    ? FriendsTab.requests
+                    : FriendsTab.friends);
+      }
       return;
     }
     final access = ref.read(accessControllerProvider.notifier);
@@ -185,6 +208,9 @@ class _DaketiAppState extends ConsumerState<DaketiApp>
     final valid =
         await ref.read(authControllerProvider.notifier).refreshSession();
     if (!mounted || !valid) return;
+    ref.invalidate(walletProvider);
+    ref.invalidate(cityProgressionProvider);
+    await ref.read(friendsProvider.notifier).reconnect();
     await ref.read(accessControllerProvider.notifier).refresh();
     if (mounted) {
       await ref
@@ -195,8 +221,13 @@ class _DaketiAppState extends ConsumerState<DaketiApp>
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(friendsProvider);
     ref.listen(authControllerProvider, (previous, next) {
       if (next.isAuthenticated) hadAuthenticatedSession = true;
+      if (previous?.user?.coins != next.user?.coins) {
+        ref.invalidate(walletProvider);
+        ref.invalidate(cityProgressionProvider);
+      }
       if (previous?.token != next.token) {
         unawaited(
             ref.read(pushNotificationServiceProvider).bindAccount(next.token));

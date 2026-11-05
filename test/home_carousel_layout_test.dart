@@ -77,7 +77,7 @@ void main() {
               size: device.size,
               padding: device.padding,
               viewPadding: device.padding,
-              textScaler: TextScaler.linear(1.3),
+              textScaler: const TextScaler.linear(1.3),
             ),
             child: const HomeScreen(),
           ),

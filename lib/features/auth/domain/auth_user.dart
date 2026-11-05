@@ -6,6 +6,9 @@ class AuthUser {
     required this.emailVerified,
     required this.role,
     this.dateOfBirth,
+    this.coins,
+    this.imageUrl,
+    this.imagePath,
     this.facebookLinked = false,
     this.hasPassword = true,
     required this.createdAt,
@@ -17,6 +20,9 @@ class AuthUser {
   final bool emailVerified;
   final String role;
   final String? dateOfBirth;
+  final int? coins;
+  final String? imageUrl;
+  final String? imagePath;
   final bool facebookLinked;
   final bool hasPassword;
   bool get needsEmail => email.isEmpty;
@@ -31,6 +37,9 @@ class AuthUser {
         facebookLinked: json['facebookLinked'] == true,
         hasPassword: json['hasPassword'] != false,
         dateOfBirth: json['dateOfBirth']?.toString(),
+        coins: (json['coins'] as num?)?.toInt(),
+        imageUrl: json['imageUrl']?.toString(),
+        imagePath: json['imagePath']?.toString(),
         createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? ''),
       );
 }
@@ -40,16 +49,22 @@ class AuthStats {
     this.gamesPlayed = 0,
     this.gamesWon = 0,
     this.totalScore = 0,
+    this.cardScore = 0,
+    this.bonusPoints = 0,
   });
 
   final int gamesPlayed;
   final int gamesWon;
   final int totalScore;
+  final int cardScore;
+  final int bonusPoints;
 
   factory AuthStats.fromJson(Map<String, dynamic> json) => AuthStats(
         gamesPlayed: (json['games_played'] as num?)?.toInt() ?? 0,
         gamesWon: (json['games_won'] as num?)?.toInt() ?? 0,
         totalScore: (json['total_score'] as num?)?.toInt() ?? 0,
+        cardScore: (json['card_score'] as num?)?.toInt() ?? 0,
+        bonusPoints: (json['bonus_points'] as num?)?.toInt() ?? 0,
       );
 }
 

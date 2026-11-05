@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -76,6 +77,24 @@ class AuthRestClient {
       await _client.send(request).timeout(const Duration(seconds: 15)),
     ).timeout(const Duration(seconds: 15));
     return _decode(response);
+  }
+
+  Future<AuthUser> uploadAvatar(String token, Uint8List bytes) async {
+    final upload = http.MultipartRequest(
+        'POST', Uri.parse('$baseUrl/api/auth/me/avatar'))
+      ..headers['Authorization'] = 'Bearer $token'
+      ..files.add(
+          http.MultipartFile.fromBytes('image', bytes, filename: 'avatar.jpg'));
+    final response = await http.Response.fromStream(
+      await _client.send(upload).timeout(const Duration(seconds: 30)),
+    ).timeout(const Duration(seconds: 30));
+    final data = _decode(response);
+    return AuthUser.fromJson(_map(data['user'], 'user'));
+  }
+
+  Future<AuthUser> removeAvatar(String token) async {
+    final data = await request('DELETE', '/api/auth/me/avatar', token: token);
+    return AuthUser.fromJson(_map(data['user'], 'user'));
   }
 
   Future<Map<String, dynamic>> validateReferral(String code) => request(
@@ -219,6 +238,7 @@ class AuthRestClient {
             ? '$message ${_rateLimitWaitMessage(reset)}'
             : message,
         statusCode: response.statusCode,
+        code: data['code']?.toString(),
       );
     }
     if (data['success'] == false) {

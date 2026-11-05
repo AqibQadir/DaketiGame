@@ -58,7 +58,7 @@ void main() {
         authRestClientProvider.overrideWithValue(client),
         authTokenStorageProvider.overrideWithValue(_Storage()),
       ],
-      child: MaterialApp(
+      child: const MaterialApp(
           initialRoute: AppRoutes.login,
           onGenerateRoute: AppRouter.onGenerateRoute),
     ));

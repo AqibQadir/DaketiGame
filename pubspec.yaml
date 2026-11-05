@@ -12,6 +12,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   flutter_svg: ^2.1.0
   flutter_riverpod: ^2.3.0
+  image_picker: ^1.2.1
+  image: ^4.8.0
   http: ^1.6.0
   socket_io_client: ^2.0.0
   audioplayers: 6.4.0
@@ -30,6 +32,10 @@ dev_dependencies:
   flutter_lints: ^5.0.0
 
 flutter:
+  # Mixed Swift/Objective-C video plugin fails to expose its Objective-C types
+  # through SPM on this toolchain. Keep native plugins on the CocoaPods path.
+  config:
+    enable-swift-package-manager: false
   uses-material-design: true
 
   assets:

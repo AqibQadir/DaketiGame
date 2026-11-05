@@ -5,12 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/backend_config.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../access/presentation/access_controller.dart';
+import '../../../wallet/domain/wallet.dart';
+import '../../../tables/domain/city_progression.dart';
+import '../../../quests/domain/daily_missions.dart';
 import '../../data/game_api_exception.dart';
 import '../../data/game_rest_client.dart';
 import '../../data/previous_game_storage.dart';
 import '../../data/game_socket_service.dart';
 import '../../domain/models/daketi_game.dart';
 import '../../domain/models/game_action.dart';
+import '../../domain/models/match_outcome.dart';
 
 enum GameConnectionStatus { disconnected, connecting, connected }
 
@@ -61,6 +65,8 @@ class GameSessionState {
     this.previousGame,
     this.isMultiplayer = false,
     this.isResumedGame = false,
+    this.settlement,
+    this.reconnectWindows = const {},
   });
 
   final GameConnectionStatus connectionStatus;
@@ -85,9 +91,22 @@ class GameSessionState {
   final PreviousGame? previousGame;
   final bool isMultiplayer;
   final bool isResumedGame;
+  final MatchSettlement? settlement;
+  final Map<String, ReconnectWindow> reconnectWindows;
+  bool get hasEnded =>
+      winner != null ||
+      settlement != null ||
+      game?.status == DaketiGameStatus.finished;
+  bool get openingInProgress =>
+      game?.opening != null &&
+      game?.turnStartTime != null &&
+      DateTime.now().millisecondsSinceEpoch < game!.turnStartTime!;
 
   bool get isCurrentPlayersTurn =>
-      game?.currentPlayerId != null && game?.currentPlayerId == playerId;
+      !hasEnded &&
+      game?.currentPlayerId != null &&
+      game?.currentPlayerId == playerId &&
+      game?.playerById(playerId)?.forfeited != true;
 
   GameSessionState copyWith({
     GameConnectionStatus? connectionStatus,
@@ -111,8 +130,14 @@ class GameSessionState {
     Object? previousGame = _unchanged,
     bool? isMultiplayer,
     bool? isResumedGame,
+    Object? settlement = _unchanged,
+    Map<String, ReconnectWindow>? reconnectWindows,
   }) {
     return GameSessionState(
+      settlement: settlement == _unchanged
+          ? this.settlement
+          : settlement as MatchSettlement?,
+      reconnectWindows: reconnectWindows ?? this.reconnectWindows,
       isMultiplayer: isMultiplayer ?? this.isMultiplayer,
       isResumedGame: isResumedGame ?? this.isResumedGame,
       connectionStatus: connectionStatus ?? this.connectionStatus,
@@ -169,8 +194,16 @@ final gameControllerProvider =
         ref.read(authControllerProvider.notifier).refreshSession(),
     eligibilityValidator: () =>
         ref.read(accessControllerProvider.notifier).checkEligibility(),
-    onGameCompleted: () =>
-        ref.read(authControllerProvider.notifier).refreshSession(),
+    onStakesChanged: () {
+      ref.invalidate(walletProvider);
+      ref.invalidate(cityProgressionProvider);
+    },
+    onGameCompleted: () async {
+      ref.invalidate(walletProvider);
+      ref.invalidate(cityProgressionProvider);
+      ref.invalidate(dailyMissionsProvider);
+      await ref.read(authControllerProvider.notifier).refreshSession();
+    },
   );
 });
 
@@ -184,6 +217,7 @@ class GameController extends StateNotifier<GameSessionState> {
     Future<bool> Function()? sessionValidator,
     Future<bool> Function()? eligibilityValidator,
     Future<void> Function()? onGameCompleted,
+    void Function()? onStakesChanged,
   })  : _previousGameStorage = previousGameStorage,
         _restClient = restClient,
         _socketService = socketService,
@@ -192,6 +226,7 @@ class GameController extends StateNotifier<GameSessionState> {
         _sessionValidator = sessionValidator,
         _eligibilityValidator = eligibilityValidator,
         _onGameCompleted = onGameCompleted,
+        _onStakesChanged = onStakesChanged,
         super(const GameSessionState()) {
     _eventsSubscription = _socketService.events.listen(_handleSocketEvent);
     unawaited(_restorePreviousGame());
@@ -208,10 +243,12 @@ class GameController extends StateNotifier<GameSessionState> {
   final Future<bool> Function()? _sessionValidator;
   final Future<bool> Function()? _eligibilityValidator;
   final Future<void> Function()? _onGameCompleted;
+  final void Function()? _onStakesChanged;
   late final StreamSubscription<GameSocketEvent> _eventsSubscription;
   Timer? _reconnectTimer;
   int _rejoinAttempts = 0;
   int _roomStateRevision = 0;
+  int _readyRequestId = 0;
   int _sessionRevision = 0;
   bool _actionInFlight = false;
   Future<void>? _storageChanges;
@@ -259,7 +296,7 @@ class GameController extends StateNotifier<GameSessionState> {
     if (!_isSession(revision) ||
         state.gameId != gameId ||
         state.game?.status == DaketiGameStatus.finished ||
-        state.winner != null) {
+        state.hasEnded) {
       return;
     }
     final previous = PreviousGame(
@@ -302,7 +339,8 @@ class GameController extends StateNotifier<GameSessionState> {
       final game = await _restClient.getGame(previous.gameId);
       if (!_isSession(revision) || state.previousGame != previous) return false;
       if (game.status == DaketiGameStatus.finished ||
-          game.playerById(previous.playerId) == null) {
+          game.playerById(previous.playerId) == null ||
+          game.playerById(previous.playerId)?.forfeited == true) {
         await _forgetPreviousGame();
         return false;
       }
@@ -339,7 +377,8 @@ class GameController extends StateNotifier<GameSessionState> {
       }
       final game = await _restClient.getGame(previous.gameId);
       if (!_isSession(session)) return false;
-      if (game.status == DaketiGameStatus.finished) {
+      if (game.status == DaketiGameStatus.finished ||
+          game.playerById(previous.playerId)?.forfeited == true) {
         await _forgetPreviousGame();
         throw const GameApiException(
             'Your previous game has finished. You can start a new game.');
@@ -422,6 +461,8 @@ class GameController extends StateNotifier<GameSessionState> {
   Future<bool> createMultiplayerRoom({
     required String playerName,
     int maxPlayers = 4,
+    String? city,
+    String? stage,
   }) async {
     if (state.isLoading) return false;
     final session = _beginGame(playerName: playerName, multiplayer: true);
@@ -429,7 +470,11 @@ class GameController extends StateNotifier<GameSessionState> {
       final token = await _validatedTokenForGame();
       if (!_isSession(session)) return false;
       final created = await _restClient.createMultiplayerRoom(
-          playerName: playerName, maxPlayers: maxPlayers);
+          playerName: playerName,
+          maxPlayers: maxPlayers,
+          city: city,
+          stage: stage,
+          token: token);
       if (!_isSession(session)) return false;
       state = state.copyWith(gameId: created.gameId, game: created.game);
       return await _joinRoom(session, created.gameId, playerName, token);
@@ -515,10 +560,15 @@ class GameController extends StateNotifier<GameSessionState> {
       return;
     }
     final revision = _roomStateRevision;
+    final requestId = ++_readyRequestId;
     state = state.copyWith(isLoading: true, error: null);
     try {
       final response = await _socketService.playerReady(gameId);
-      if (!_isSession(session) || state.gameId != gameId) return;
+      if (!_isSession(session) ||
+          state.gameId != gameId ||
+          requestId != _readyRequestId) {
+        return;
+      }
       // Broadcasts can precede the acknowledgement, including game_started.
       // Never replace their newer state with the request's waiting snapshot.
       final snapshot = revision == _roomStateRevision
@@ -527,10 +577,14 @@ class GameController extends StateNotifier<GameSessionState> {
       state = state.copyWith(
         isLoading: _rejoinOperation != null,
         game: snapshot ?? state.game,
-        error: null,
+        error: revision == _roomStateRevision ? null : state.error,
       );
     } catch (error) {
-      if (_isSession(session) && state.gameId == gameId) _setError(error);
+      if (_isSession(session) &&
+          state.gameId == gameId &&
+          requestId == _readyRequestId) {
+        _setError(error);
+      }
     }
   }
 
@@ -565,8 +619,9 @@ class GameController extends StateNotifier<GameSessionState> {
 
   /// Explicit departure abandons recovery; interruptions keep the saved room.
   Future<void> leaveMatch() async {
+    final staked = (state.game?.entryFee ?? 0) > 0;
     resetSession();
-    await _forgetPreviousGame();
+    if (!staked) await _forgetPreviousGame();
   }
 
   void resetSession() {
@@ -605,7 +660,7 @@ class GameController extends StateNotifier<GameSessionState> {
   Future<void> loadAvailableActions() async {
     final session = _sessionRevision;
     final gameId = state.gameId;
-    if (gameId == null || !state.isCurrentPlayersTurn) return;
+    if (gameId == null || state.hasEnded || !state.isCurrentPlayersTurn) return;
     final revision = _roomStateRevision;
     try {
       final response = await _getActionsRecovering(gameId);
@@ -628,9 +683,10 @@ class GameController extends StateNotifier<GameSessionState> {
   Future<bool> performAction(GameAction action) async {
     if (_actionInFlight ||
         state.isLoading ||
+        state.openingInProgress ||
         !state.isCurrentPlayersTurn ||
         state.recoveryFailed ||
-        state.winner != null ||
+        state.hasEnded ||
         state.game?.status != DaketiGameStatus.playing) {
       return false;
     }
@@ -824,12 +880,39 @@ class GameController extends StateNotifier<GameSessionState> {
             ? event.data['gameState']['gameId']?.toString()
             : null);
     if (eventGameId != null && eventGameId != state.gameId) return;
+    if (event.name == 'game_started') _onStakesChanged?.call();
+    if (event.name == 'game_start_failed') {
+      _onStakesChanged?.call();
+      _roomStateRevision++;
+      final failures =
+          (event.data['players'] as List? ?? []).whereType<Map>().toList();
+      final ids = failures.map((p) => p['playerId']?.toString()).toSet();
+      final explanations = failures
+          .map((p) => p['busy'] == true
+              ? '${p['playerName'] ?? 'Player'} is in another coin match'
+              : '${p['playerName'] ?? 'Player'} needs ${p['shortfall'] ?? 0} more coins')
+          .join('. ');
+      state = state.copyWith(
+          isLoading: false,
+          game: state.game?.withPlayers(state.game!.players
+              .map((p) => ids.contains(p.id) ? p.withReady(false) : p)
+              .toList()),
+          error: explanations.isEmpty
+              ? 'The room could not reserve every stake. Please try Ready again.'
+              : explanations);
+      return;
+    }
     if (event.name == 'game_over') {
       _roomStateRevision++;
       _reconnectTimer?.cancel();
       unawaited(_forgetPreviousGame());
       final rawScores = event.data['scores'] as List<dynamic>? ?? const [];
       state = state.copyWith(
+        settlement: event.data['settlement'] is Map
+            ? MatchSettlement.fromJson(
+                (event.data['settlement'] as Map).cast<String, dynamic>())
+            : null,
+        reconnectWindows: const {},
         game: _gameFrom(event.data['gameState']) ?? state.game,
         winner: event.data['winner']?.toString() ??
             _gameFrom(event.data['gameState'])?.winner,
@@ -889,6 +972,8 @@ class GameController extends StateNotifier<GameSessionState> {
       );
     } else if (event.name == 'player_reconnected') {
       state = state.copyWith(
+        reconnectWindows: {...state.reconnectWindows}
+          ..remove(event.data['playerId']?.toString()),
         availableActions: const [],
         disconnectedPlayer: null,
         activity: '${event.data['playerName'] ?? 'Player'} reconnected',
@@ -897,17 +982,40 @@ class GameController extends StateNotifier<GameSessionState> {
       state = state.copyWith(
         activity: '${event.data['playerName'] ?? 'Player'} joined',
       );
+    } else if (event.name == 'player_forfeited') {
+      state = state.copyWith(
+        reconnectWindows: {...state.reconnectWindows}
+          ..remove(event.data['playerId']?.toString()),
+        availableActions: const [],
+        activity:
+            '${event.data['playerName'] ?? 'Player'} forfeited${event.data['stake'] is num ? ' • ${event.data['stake']} coin stake lost' : ''}',
+      );
     } else if (event.name == 'player_disconnected') {
       final name = event.data['playerName']?.toString() ?? 'Player';
       state = state.copyWith(
         disconnectedPlayer: name,
+        reconnectWindows: {
+          ...state.reconnectWindows,
+          if (event.data['reconnectDeadline'] is num &&
+              event.data['playerId'] != null)
+            event.data['playerId'].toString(): ReconnectWindow(
+                playerId: event.data['playerId'].toString(),
+                name: name,
+                deadline: (event.data['reconnectDeadline'] as num).toInt()),
+        },
         activity: '$name disconnected',
       );
     }
     final game = _currentSeatSnapshot(event.data['gameState']);
     if (game != null && game.gameId == state.gameId) {
       _roomStateRevision++;
-      state = state.copyWith(game: game, availableActions: const []);
+      state = state.copyWith(
+          game: game,
+          availableActions: const [],
+          reconnectWindows: Map.fromEntries(state.reconnectWindows.entries
+              .where((entry) =>
+                  game.playerById(entry.key)?.isConnected == false &&
+                  game.playerById(entry.key)?.forfeited != true)));
       // A delayed server AI snapshot can still contain the socket ID from
       // before a reclaim. Never adopt that ID or a hidden hand as our seat.
       // Re-authenticate the seat instead, using the same recovery contract.

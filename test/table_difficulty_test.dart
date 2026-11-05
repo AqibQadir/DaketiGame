@@ -38,7 +38,8 @@ class RecordingGameController extends GameController {
 void main() {
   for (final room in TableRoom.values.where((room) => !room.locked)) {
     for (final tier in TableTier.values) {
-      testWidgets('${room.name} ${tier.name} chooses AI automatically',
+      testWidgets(
+          '${room.name} ${tier.name} separates guest practice from coin tables',
           (tester) async {
         await tester.binding.setSurfaceSize(const Size(844, 390));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -72,6 +73,10 @@ void main() {
           expect(tester.takeException(), isNull);
           return;
         }
+        expect(find.byType(GuestOpponentScreen), findsNothing);
+        await tester.tap(find.byTooltip('Practice against AI'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('NO COIN STAKES'), findsOneWidget);
         final setup = tester
             .widget<GuestOpponentScreen>(find.byType(GuestOpponentScreen));
         expect(setup.tableSelection?.room, room);

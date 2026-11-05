@@ -1,4 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../domain/bonus_runner.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -14,15 +18,15 @@ class _Item {
   double depth;
 }
 
-/// Standalone prototype. Demo coins never modify the account balance.
-class RunnerTestScreen extends StatefulWidget {
+/// Local gameplay with server-authoritative rewards for signed-in accounts.
+class RunnerTestScreen extends ConsumerStatefulWidget {
   const RunnerTestScreen({super.key});
 
   @override
-  State<RunnerTestScreen> createState() => _RunnerTestScreenState();
+  ConsumerState<RunnerTestScreen> createState() => _RunnerTestScreenState();
 }
 
-class _RunnerTestScreenState extends State<RunnerTestScreen>
+class _RunnerTestScreenState extends ConsumerState<RunnerTestScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Ticker _ticker;
   final _random = math.Random();
@@ -32,6 +36,9 @@ class _RunnerTestScreenState extends State<RunnerTestScreen>
   Offset? _swipeStart;
   bool _started = false, _paused = false, _caught = false;
   int _lane = 1, _coins = 0;
+  double _activeSeconds = 0;
+  String? _runToken;
+  bool _leaving = false, _finished = false;
   double _distance = 0, _jump = 0, _slide = 0, _spawn = 0;
 
   @override
@@ -39,6 +46,11 @@ class _RunnerTestScreenState extends State<RunnerTestScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _ticker = createTicker(_tick)..start();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(ref.read(bonusRunnerProvider.notifier).initialize());
+      }
+    });
   }
 
   @override
@@ -55,16 +67,29 @@ class _RunnerTestScreenState extends State<RunnerTestScreen>
       setState(() => _paused = true);
     }
     _last = null;
+    if (state == AppLifecycleState.resumed && (!_started || _caught)) {
+      unawaited(ref.read(bonusRunnerProvider.notifier).recover());
+    }
   }
 
-  void _start() {
+  Future<void> _start() async {
+    final token = ref.read(authControllerProvider).token;
+    final opened = await ref.read(bonusRunnerProvider.notifier).start();
+    if (!mounted ||
+        !opened ||
+        ref.read(authControllerProvider).token != token) {
+      return;
+    }
+    _runToken = token;
     setState(() {
       _items.clear();
       _lane = 1;
       _coins = 0;
+      _activeSeconds = 0;
       _distance = _jump = _slide = 0;
       _spawn = 0.5;
       _started = true;
+      _finished = false;
       _paused = _caught = false;
       _last = null;
     });
@@ -94,6 +119,7 @@ class _RunnerTestScreenState extends State<RunnerTestScreen>
     if (previous == null || !_started || _paused || _caught) return;
     final dt = math.min(0.05, (elapsed - previous).inMicroseconds / 1000000);
     setState(() {
+      _activeSeconds += dt;
       _jump = math.max(0, _jump - dt);
       _slide = math.max(0, _slide - dt);
       final speed = 0.28 + math.min(0.14, _distance / 2200);
@@ -129,174 +155,347 @@ class _RunnerTestScreenState extends State<RunnerTestScreen>
       }
       _items.removeWhere((item) => item.depth > 1.15);
     });
+    if (_caught) unawaited(_finish());
+  }
+
+  Future<void> _finish() async {
+    if (ref.read(authControllerProvider).token != _runToken) return;
+    await ref.read(bonusRunnerProvider.notifier).complete({
+      'durationMs': (_activeSeconds * 1000).floor(),
+      'distanceM': _distance.floor(),
+      'coins': _coins,
+      'runScore': _distance.floor() + _coins * 10,
+    });
+  }
+
+  Future<void> _leave() async {
+    if (_leaving) return;
+    _leaving = true;
+    if (_started && !_caught) {
+      setState(() => _paused = true);
+      final leave = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+                  title: const Text('Leave this run?'),
+                  content: const Text(
+                      'This run will end without a reward. An unfinished server run can be abandoned when you return.'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Stay')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('Leave'))
+                  ]));
+      if (!mounted) return;
+      if (leave != true) {
+        _leaving = false;
+        return;
+      }
+      if (ref.read(authControllerProvider).token == _runToken) {
+        await ref.read(bonusRunnerProvider.notifier).abandon();
+      }
+    }
+    if (mounted) Navigator.pop(context);
+    _leaving = false;
+  }
+
+  String _resultText(BonusRunnerState bonus) {
+    final result = bonus.result;
+    if (result == null) return '';
+    final reason = result['reason'] ??
+        (result['run'] is Map ? result['run']['reason'] : null);
+    if (reason == 'run_too_short') return 'Run too short to earn points.';
+    if (reason == 'abandoned') return 'Run abandoned. No reward.';
+    if (reason == 'expired') return 'Run expired. No reward.';
+    if (reason == 'validation_failed') {
+      return 'This result could not be validated. No points awarded.';
+    }
+    final points = result['pointsAwarded'];
+    if (points == null) return 'Run finished. Check your points total.';
+    return '${result['alreadyCredited'] == true ? 'Stored result' : 'Run result'}: $points points'
+        '${result['capped'] == true ? ' (${result['earnedBeforeCaps']} before run/daily limits)' : ''}';
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF091626),
-      body: Focus(
-        focusNode: _focus,
-        autofocus: true,
-        onKeyEvent: (_, event) {
-          if (event is! KeyDownEvent) return KeyEventResult.ignored;
-          final key = event.logicalKey;
-          final action = {
-            LogicalKeyboardKey.arrowLeft: 'left',
-            LogicalKeyboardKey.keyA: 'left',
-            LogicalKeyboardKey.arrowRight: 'right',
-            LogicalKeyboardKey.keyD: 'right',
-            LogicalKeyboardKey.arrowUp: 'jump',
-            LogicalKeyboardKey.keyW: 'jump',
-            LogicalKeyboardKey.space: 'jump',
-            LogicalKeyboardKey.arrowDown: 'slide',
-            LogicalKeyboardKey.keyS: 'slide',
-          }[key];
-          if (action != null) {
-            _act(action);
-            return KeyEventResult.handled;
-          }
-          if (key == LogicalKeyboardKey.keyP ||
-              key == LogicalKeyboardKey.escape) {
-            _pause();
-            return KeyEventResult.handled;
-          }
-          return KeyEventResult.ignored;
-        },
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onPanStart: (details) => _swipeStart = details.localPosition,
-                onPanUpdate: (details) {
-                  if (_swipeStart == null) return;
-                  final delta = details.localPosition - _swipeStart!;
-                  if (delta.distance < 24) return;
-                  _act(delta.dx.abs() > delta.dy.abs()
-                      ? (delta.dx > 0 ? 'right' : 'left')
-                      : (delta.dy > 0 ? 'slide' : 'jump'));
-                  _swipeStart = null;
+    final bonus = ref.watch(bonusRunnerProvider);
+    final controller = ref.read(bonusRunnerProvider.notifier);
+    final authToken = ref.watch(authControllerProvider.select((a) => a.token));
+    ref.listen(authControllerProvider.select((a) => (a.token, a.user?.id)),
+        (previous, next) {
+      if (previous != next && _started) {
+        setState(() {
+          _started = false;
+          _paused = false;
+          _caught = false;
+        });
+      }
+      Future.microtask(() {
+        if (mounted) ref.read(bonusRunnerProvider.notifier).initialize();
+      });
+    });
+    return LayoutBuilder(
+        builder: (context, constraints) => PopScope(
+            canPop: !_started || _caught,
+            onPopInvokedWithResult: (didPop, result) {
+              if (!didPop) unawaited(_leave());
+            },
+            child: Scaffold(
+              backgroundColor: const Color(0xFF091626),
+              body: Focus(
+                focusNode: _focus,
+                autofocus: true,
+                onKeyEvent: (_, event) {
+                  if (event is! KeyDownEvent) return KeyEventResult.ignored;
+                  final key = event.logicalKey;
+                  final action = {
+                    LogicalKeyboardKey.arrowLeft: 'left',
+                    LogicalKeyboardKey.keyA: 'left',
+                    LogicalKeyboardKey.arrowRight: 'right',
+                    LogicalKeyboardKey.keyD: 'right',
+                    LogicalKeyboardKey.arrowUp: 'jump',
+                    LogicalKeyboardKey.keyW: 'jump',
+                    LogicalKeyboardKey.space: 'jump',
+                    LogicalKeyboardKey.arrowDown: 'slide',
+                    LogicalKeyboardKey.keyS: 'slide',
+                  }[key];
+                  if (action != null) {
+                    _act(action);
+                    return KeyEventResult.handled;
+                  }
+                  if (key == LogicalKeyboardKey.keyP ||
+                      key == LogicalKeyboardKey.escape) {
+                    _pause();
+                    return KeyEventResult.handled;
+                  }
+                  return KeyEventResult.ignored;
                 },
-                onPanEnd: (_) => _swipeStart = null,
-                onPanCancel: () => _swipeStart = null,
-                child: CustomPaint(
-                  painter: _TrackPainter(
-                    items: _items,
-                    lane: _lane,
-                    distance: _distance,
-                    jump: _jump,
-                    sliding: _slide > 0,
-                    caught: _caught,
-                  ),
-                ),
-              ),
-            ),
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
+                child: Stack(
                   children: [
-                    Row(children: [
-                      IconButton.filledTonal(
-                        tooltip: 'Back',
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.arrow_back),
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onPanStart: (details) =>
+                            _swipeStart = details.localPosition,
+                        onPanUpdate: (details) {
+                          if (_swipeStart == null) return;
+                          final delta = details.localPosition - _swipeStart!;
+                          if (delta.distance < 24) return;
+                          _act(delta.dx.abs() > delta.dy.abs()
+                              ? (delta.dx > 0 ? 'right' : 'left')
+                              : (delta.dy > 0 ? 'slide' : 'jump'));
+                          _swipeStart = null;
+                        },
+                        onPanEnd: (_) => _swipeStart = null,
+                        onPanCancel: () => _swipeStart = null,
+                        child: CustomPaint(
+                          painter: _TrackPainter(
+                            items: _items,
+                            lane: _lane,
+                            distance: _distance,
+                            jump: _jump,
+                            sliding: _slide > 0,
+                            caught: _caught,
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 10),
-                      const Text('DAKETI / NIGHT RUN',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900)),
-                      const Spacer(),
-                      _badge('● $_coins demo coins', Colors.amber),
-                      const SizedBox(width: 10),
-                      _badge('${_distance.floor()} m', Colors.white),
-                      const SizedBox(width: 10),
-                      IconButton.filledTonal(
-                        tooltip: _paused ? 'Resume' : 'Pause',
-                        onPressed: _started && !_caught ? _pause : null,
-                        icon: Icon(_paused ? Icons.play_arrow : Icons.pause),
+                    ),
+                    SafeArea(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          children: [
+                            Row(children: [
+                              IconButton.filledTonal(
+                                tooltip: 'Back',
+                                onPressed: _leave,
+                                icon: const Icon(Icons.arrow_back),
+                              ),
+                              const SizedBox(width: 10),
+                              if (constraints.maxWidth >= 700)
+                                const Text('DAKETI / NIGHT RUN',
+                                    style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w900)),
+                              const Spacer(),
+                              _badge(
+                                  '● $_coins ${controller.canEarn ? 'run coins' : 'demo coins'}',
+                                  Colors.amber),
+                              const SizedBox(width: 10),
+                              _badge('${_distance.floor()} m', Colors.white),
+                              const SizedBox(width: 10),
+                              IconButton.filledTonal(
+                                tooltip: _paused ? 'Resume' : 'Pause',
+                                onPressed: _started && !_caught ? _pause : null,
+                                icon: Icon(
+                                    _paused ? Icons.play_arrow : Icons.pause),
+                              ),
+                            ]),
+                            const Spacer(),
+                            if (_started && !_caught && !_paused)
+                              Row(children: [
+                                _control('Left', Icons.arrow_back, 'left'),
+                                const SizedBox(width: 8),
+                                _control('Right', Icons.arrow_forward, 'right'),
+                                const Spacer(),
+                                _control('Slide',
+                                    Icons.keyboard_double_arrow_down, 'slide'),
+                                const SizedBox(width: 8),
+                                _control('Jump', Icons.keyboard_double_arrow_up,
+                                    'jump'),
+                              ]),
+                          ],
+                        ),
                       ),
-                    ]),
-                    const Spacer(),
-                    if (_started && !_caught && !_paused)
-                      Row(children: [
-                        _control('Left', Icons.arrow_back, 'left'),
-                        const SizedBox(width: 8),
-                        _control('Right', Icons.arrow_forward, 'right'),
-                        const Spacer(),
-                        _control(
-                            'Slide', Icons.keyboard_double_arrow_down, 'slide'),
-                        const SizedBox(width: 8),
-                        _control(
-                            'Jump', Icons.keyboard_double_arrow_up, 'jump'),
-                      ]),
+                    ),
+                    if (!_started || _paused || _caught)
+                      Positioned.fill(
+                        top: 70,
+                        child: Center(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(12),
+                            child: Container(
+                              width: 440,
+                              padding: const EdgeInsets.all(22),
+                              decoration: BoxDecoration(
+                                color: const Color(0xF2112339),
+                                borderRadius: BorderRadius.circular(22),
+                                border: Border.all(color: Colors.white24),
+                              ),
+                              child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                        _caught
+                                            ? (_finished
+                                                ? 'RUN FINISHED'
+                                                : 'BUSTED!')
+                                            : _paused
+                                                ? 'RUN PAUSED'
+                                                : 'NIGHT RUN',
+                                        style: const TextStyle(
+                                            color: Colors.amber,
+                                            fontSize: 30,
+                                            fontWeight: FontWeight.w900)),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      _caught
+                                          ? '${_finished ? 'Run finished.' : 'The police caught you.'}\n$_coins coins collected • ${_distance.floor()} meters'
+                                          : _paused
+                                              ? 'Take a breath. Your run is waiting.'
+                                              : 'Collect coins. Keep ahead of the police.\nJump orange hurdles • Slide under pink bars\nDodge buses with left / right swipes.',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                          color: Colors.white, height: 1.5),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                        controller.canEarn
+                                            ? 'Collect run coins to earn bonus points. Rewards are confirmed by the server.'
+                                            : authToken == null
+                                                ? 'Guest practice • Coins do not affect your account.'
+                                                : 'Load your profile to earn points. This is practice.',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                            color: Colors.white60,
+                                            fontSize: 12)),
+                                    if (controller.canEarn) ...[
+                                      if (bonus.rules['coinsPerPoint'] != null)
+                                        Text(
+                                            '${bonus.rules['coinsPerPoint']} run coins = 1 point • Run cap ${bonus.rules['maxPointsPerRun']}',
+                                            textAlign: TextAlign.center),
+                                      if (bonus.summary['remainingToday'] !=
+                                          null)
+                                        Text(
+                                            '${bonus.summary['remainingToday']} points remaining today'),
+                                      if (bonus.summary['totalBonusPoints'] !=
+                                          null)
+                                        Text(
+                                            'Total bonus points: ${bonus.summary['totalBonusPoints']}'),
+                                      if (bonus.summary['nextEligibleAt'] !=
+                                          null)
+                                        Text(
+                                            'Next eligible: ${bonus.summary['nextEligibleAt']}',
+                                            textAlign: TextAlign.center),
+                                      if (bonus.result != null)
+                                        Text(_resultText(bonus),
+                                            textAlign: TextAlign.center),
+                                      if (bonus.error != null)
+                                        Text(bonus.error!,
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(
+                                                color: Colors.orangeAccent)),
+                                      if (bonus.busy)
+                                        const LinearProgressIndicator(),
+                                      if ((!_started || _caught) &&
+                                          (bonus.run != null || !bonus.ready))
+                                        Wrap(
+                                            alignment: WrapAlignment.center,
+                                            children: [
+                                              TextButton(
+                                                  onPressed: bonus.busy
+                                                      ? null
+                                                      : () =>
+                                                          controller.recover(),
+                                                  child: const Text(
+                                                      'Check saved result')),
+                                              if (bonus.pending != null)
+                                                TextButton(
+                                                    onPressed: bonus.busy
+                                                        ? null
+                                                        : controller.retry,
+                                                    child: const Text(
+                                                        'Retry saved result')),
+                                              if (bonus.run != null &&
+                                                  bonus.pending == null)
+                                                TextButton(
+                                                    onPressed: bonus.busy
+                                                        ? null
+                                                        : controller.abandon,
+                                                    child: const Text(
+                                                        'Abandon unfinished run')),
+                                            ]),
+                                    ],
+                                    if (_paused && !_caught)
+                                      TextButton(
+                                          onPressed: bonus.busy
+                                              ? null
+                                              : () {
+                                                  setState(() {
+                                                    _caught = true;
+                                                    _paused = false;
+                                                    _finished = true;
+                                                  });
+                                                  unawaited(_finish());
+                                                },
+                                          child: const Text('Finish run')),
+                                    const SizedBox(height: 16),
+                                    FilledButton.icon(
+                                      onPressed: bonus.busy ||
+                                              !bonus.ready ||
+                                              ((!_started || _caught) &&
+                                                  bonus.run != null)
+                                          ? null
+                                          : _paused && !_caught
+                                              ? _pause
+                                              : _start,
+                                      icon: const Icon(Icons.play_arrow),
+                                      label: Text(_caught
+                                          ? 'Run again'
+                                          : _paused
+                                              ? 'Resume run'
+                                              : 'Start run'),
+                                    ),
+                                  ]),
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
-            ),
-            if (!_started || _paused || _caught)
-              Positioned.fill(
-                top: 70,
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(12),
-                    child: Container(
-                      width: 440,
-                      padding: const EdgeInsets.all(22),
-                      decoration: BoxDecoration(
-                        color: const Color(0xF2112339),
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: Colors.white24),
-                      ),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text(
-                            _caught
-                                ? 'BUSTED!'
-                                : _paused
-                                    ? 'RUN PAUSED'
-                                    : 'NIGHT RUN',
-                            style: const TextStyle(
-                                color: Colors.amber,
-                                fontSize: 30,
-                                fontWeight: FontWeight.w900)),
-                        const SizedBox(height: 8),
-                        Text(
-                          _caught
-                              ? 'The police caught you.\n$_coins coins collected • ${_distance.floor()} meters'
-                              : _paused
-                                  ? 'Take a breath. Your run is waiting.'
-                                  : 'Collect coins. Keep ahead of the police.\nJump orange hurdles • Slide under pink bars\nDodge buses with left / right swipes.',
-                          textAlign: TextAlign.center,
-                          style:
-                              const TextStyle(color: Colors.white, height: 1.5),
-                        ),
-                        const SizedBox(height: 10),
-                        const Text(
-                            'Swipe, use buttons, or use arrow keys / WASD.\nPrototype only • Coins do not affect your balance.',
-                            textAlign: TextAlign.center,
-                            style:
-                                TextStyle(color: Colors.white60, fontSize: 12)),
-                        const SizedBox(height: 16),
-                        FilledButton.icon(
-                          onPressed: _paused && !_caught ? _pause : _start,
-                          icon: const Icon(Icons.play_arrow),
-                          label: Text(_caught
-                              ? 'Run again'
-                              : _paused
-                                  ? 'Resume run'
-                                  : 'Start run'),
-                        ),
-                      ]),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+            )));
   }
 
   Widget _badge(String text, Color color) => Container(

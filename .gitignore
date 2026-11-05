@@ -53,3 +53,6 @@ config/providers.*.local.json
 
 # Private App Store review account credentials
 config/app-review.local.json
+
+# Local Kotlin build state
+/android/.kotlin/

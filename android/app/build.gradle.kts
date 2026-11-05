@@ -1,8 +1,21 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val releaseKeyFile = rootProject.file("key.properties")
+val releaseKeys = Properties()
+if (releaseKeyFile.exists()) {
+    releaseKeyFile.inputStream().use { releaseKeys.load(it) }
+    listOf("storeFile", "storePassword", "keyAlias", "keyPassword").forEach { name ->
+        require(!releaseKeys.getProperty(name).isNullOrBlank()) {
+            "Missing $name in android/key.properties"
+        }
+    }
 }
 
 android {
@@ -33,11 +46,24 @@ android {
         resValue("string", "fb_login_protocol_scheme", "fb" + providers.gradleProperty("DAKETI_FACEBOOK_APP_ID").getOrElse("0"))
     }
 
+    signingConfigs {
+        if (releaseKeyFile.exists()) {
+            create("production") {
+                storeFile = rootProject.file(releaseKeys.getProperty("storeFile"))
+                storePassword = releaseKeys.getProperty("storePassword")
+                keyAlias = releaseKeys.getProperty("keyAlias")
+                keyPassword = releaseKeys.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Local QA can still build without private distribution credentials.
+            // Only the production configuration is suitable for store submission.
+            signingConfig = signingConfigs.getByName(
+                if (releaseKeyFile.exists()) "production" else "debug"
+            )
         }
     }
 }

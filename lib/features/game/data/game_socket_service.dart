@@ -64,6 +64,8 @@ class GameSocketService {
 
     for (final name in const [
       'game_started',
+      'game_start_failed',
+      'player_forfeited',
       'player_joined',
       'player_reconnected',
       'player_ready',
@@ -75,6 +77,15 @@ class GameSocketService {
       'player_disconnected',
       'chat_message',
       'chat_history',
+      'friend_request_received',
+      'friend_request_accepted',
+      'friend_request_withdrawn',
+      'friend_removed',
+      'match_invitation_received',
+      'match_invitation_accepted',
+      'match_invitation_declined',
+      'match_invitation_cancelled',
+      'friend_presence',
     ]) {
       socket.on(name, (data) {
         if (!_disposed && _socket == socket) {
@@ -157,7 +168,8 @@ class GameSocketService {
         if (response['success'] == false) {
           completer.completeError(
             GameApiException(response['error']?.toString() ?? 'Action failed.',
-                code: response['code']?.toString()),
+                code: (response['code'] ?? response['reason'])?.toString(),
+                statusCode: event == 'identify' ? 401 : null),
           );
         } else {
           completer.complete(response);

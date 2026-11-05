@@ -1,3 +1,5 @@
+import 'package:daketi_phase1_modular/features/friends/domain/friends_controller.dart';
+import 'package:daketi_phase1_modular/features/auth/data/auth_rest_client.dart';
 import 'package:daketi_phase1_modular/features/auth/presentation/controllers/auth_controller.dart';
 import 'profile_setup_gate_test.dart' show FakeAuth;
 import 'package:daketi_phase1_modular/features/game/presentation/widgets/room_code_input.dart';
@@ -15,6 +17,11 @@ void main() {
       await tester.binding.setSurfaceSize(size);
       await tester.pumpWidget(ProviderScope(
           overrides: [
+            friendsProvider.overrideWith((ref) {
+              final api = AuthRestClient(baseUrl: 'https://example.test');
+              ref.onDispose(api.dispose);
+              return FriendsController(api: api, token: null);
+            }),
             authControllerProvider.overrideWith((ref) =>
                 FakeAuth(const AuthState(token: 'test', isRestoring: false)))
           ],
@@ -25,8 +32,9 @@ void main() {
           find.descendant(
               of: find.byType(RoomCodeInput), matching: find.byType(TextField)),
           findsOneWidget);
-      expect(
-          find.widgetWithText(TextField, 'Name or player ID'), findsOneWidget);
+      await tester.tap(find.text('Find friends'));
+      await tester.pump();
+      expect(find.widgetWithText(TextField, 'Friend share code'), findsOneWidget);
       expect(find.text('FRIENDS'), findsOneWidget);
       final halves = find.byType(GlassPanel);
       expect(halves, findsNWidgets(2));
@@ -40,13 +48,10 @@ void main() {
         await tester.tap(find.text('$count PLAYERS'));
         await tester.pump();
       }
-      await tester.tap(find.text('REQUESTS (2)'));
+      await tester.ensureVisible(find.text('Requests (0)'));
+      await tester.tap(find.text('Requests (0)'));
       await tester.pumpAndSettle();
-      await tester.tap(find.descendant(
-          of: find.byKey(const ValueKey('DK1003')),
-          matching: find.text('ACCEPT')));
-      await tester.pumpAndSettle();
-      expect(find.text('MY FRIENDS (3)'), findsOneWidget);
+      expect(find.text('No pending requests'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     }

@@ -1,3 +1,5 @@
+import '../../../../core/widgets/player_photo.dart';
+import '../widgets/profile_photo_dialog.dart';
 import '../../../../core/widgets/game_navigation_footer.dart';
 import '../widgets/profile_edit_dialog.dart';
 import '../widgets/account_options_dialog.dart';
@@ -147,11 +149,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     shape: BoxShape.circle,
                     color: const Color(0xFF58483C),
                     border: Border.all(color: const Color(0xFF8E8173))),
-                child: ClipOval(
-                    child: ColoredBox(
-                        color: const Color(0xFFC8C8C8),
-                        child: Image.asset(AppAssets.playerAvatar,
-                            fit: BoxFit.cover))))),
+                child: InkWell(
+                    borderRadius: BorderRadius.circular(56),
+                    onTap: user == null
+                        ? null
+                        : () => showProfilePhotoDialog(context),
+                    child: Tooltip(
+                        message: 'Change profile photo',
+                        child: ClipOval(
+                            child: ColoredBox(
+                                color: const Color(0xFFC8C8C8),
+                                child: PlayerPhoto(url: user?.imageUrl))))))),
         Positioned(
             left: 218,
             top: 214,
@@ -194,8 +202,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   'Worth', user == null ? '—' : _number(auth.stats.totalScore)),
               buildStatRow('Total Wins', _number(auth.stats.gamesWon)),
               buildStatRow('Matches Played', _number(auth.stats.gamesPlayed)),
-              buildStatRow('Level', '—'),
-              buildStatRow('Position', '—'),
+              buildStatRow('Card Score',
+                  user == null ? '—' : _number(auth.stats.cardScore)),
+              buildStatRow('Bonus Points',
+                  user == null ? '—' : _number(auth.stats.bonusPoints)),
               const SizedBox(height: 6),
               Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                 GameButton(
@@ -224,7 +234,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               left: 618,
               top: 89,
               width: 178,
-              height: 160,
+              height: 210,
               child: Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(11),
@@ -243,6 +253,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     TextButton(onPressed: edit, child: const Text('EDIT')),
+                    TextButton(
+                        onPressed: () {
+                          setState(() => editMenuOpen = false);
+                          Navigator.pushNamed(context, AppRoutes.bonusRunner);
+                        },
+                        child: const Text('Bonus Run')),
+                    TextButton(
+                        onPressed: user == null
+                            ? null
+                            : () {
+                                setState(() => editMenuOpen = false);
+                                Navigator.pushNamed(
+                                    context, AppRoutes.bonusHistory);
+                              },
+                        child: const Text('Run history')),
                     TextButton(
                         onPressed: user == null
                             ? null

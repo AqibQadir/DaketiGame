@@ -1,3 +1,5 @@
+> Update, 3 November 2026: This is the historical October review. The current app bundles explicit public Firebase client options and enables mobile push by default. See [current release validation](release-validation-2026-11-03.md) for the latest findings; actual push delivery remains unverified.
+
 # Push notification readiness — 14 October 2026
 
 ## Current verdict

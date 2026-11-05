@@ -205,6 +205,13 @@ class AuthController extends StateNotifier<AuthState> {
 
   Future<void> logout() => _endSession();
 
+  /// Ignore a delayed unauthorized response from a previous account.
+  Future<void> expireSessionForToken(String token) async {
+    if (mounted && state.token == token) {
+      await _expireSession('Your session has expired. Please log in again.');
+    }
+  }
+
   Future<bool> refreshSession() async {
     final revision = _authRevision;
     final token = state.token;
@@ -270,6 +277,20 @@ class AuthController extends StateNotifier<AuthState> {
         history: history,
       );
     });
+  }
+
+  /// Apply a full user response only to the session that made the request.
+  bool applyUserForToken(String token, AuthUser user) {
+    if (!mounted || state.token != token || state.user?.id != user.id) {
+      return false;
+    }
+    state = AuthState(
+        isRestoring: false,
+        token: token,
+        user: user,
+        stats: state.stats,
+        history: state.history);
+    return true;
   }
 
   Future<bool> updateProfile(

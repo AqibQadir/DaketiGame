@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:daketi_phase1_modular/features/auth/presentation/controllers/auth_controller.dart';
+import 'profile_setup_gate_test.dart' show FakeAuth;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:daketi_phase1_modular/features/runner/presentation/screens/runner_test_screen.dart';
@@ -8,8 +11,13 @@ void main() {
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(900, 420));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(const MaterialApp(home: RunnerTestScreen()));
+    await tester.pumpWidget(ProviderScope(overrides: [
+      authControllerProvider
+          .overrideWith((ref) => FakeAuth(const AuthState(isRestoring: false)))
+    ], child: const MaterialApp(home: RunnerTestScreen())));
+    await tester.pump();
     expect(find.text('Start run'), findsOneWidget);
+    await tester.pump();
     await tester.tap(find.text('Start run'));
     await tester.pump();
     for (final label in ['Left', 'Right', 'Jump']) {
@@ -32,7 +40,11 @@ void main() {
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(900, 420));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(const MaterialApp(home: RunnerTestScreen()));
+    await tester.pumpWidget(ProviderScope(overrides: [
+      authControllerProvider
+          .overrideWith((ref) => FakeAuth(const AuthState(isRestoring: false)))
+    ], child: const MaterialApp(home: RunnerTestScreen())));
+    await tester.pump();
     await tester.tap(find.text('Start run'));
     await tester.pump();
     // Stay in one lane until an obstacle reaches the runner.

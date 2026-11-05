@@ -101,6 +101,16 @@ class _GuestOpponentScreenState extends ConsumerState<GuestOpponentScreen> {
                           fontSize: 10,
                         ),
                       ),
+                      const SizedBox(height: 5),
+                      Text(
+                        'You will play against $opponents AI opponents.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppColors.orange,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       const Spacer(),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -172,7 +182,7 @@ class _GuestOpponentScreenState extends ConsumerState<GuestOpponentScreen> {
                       const SizedBox(height: 12),
                       if (widget.tableSelection != null)
                         Text(
-                          '${widget.tableSelection!.room.title} • ${widget.tableSelection!.tier.title} • ${widget.tableSelection!.tier.buyIn} COINS',
+                          '${widget.tableSelection!.room.title} • FREE AI PRACTICE • NO COIN STAKES',
                           style: const TextStyle(
                               color: Colors.white60, fontSize: 10),
                         )

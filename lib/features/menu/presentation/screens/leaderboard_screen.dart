@@ -5,8 +5,11 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../support/presentation/widgets/support_page_shell.dart';
 import '../../../tables/presentation/widgets/table_top_bar.dart';
 import '../../data/leaderboard_client.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 
 final leaderboardProvider = FutureProvider<List<LeaderboardEntry>>((ref) async {
+  ref.watch(
+      authControllerProvider.select((a) => (a.user?.id, a.stats.totalScore)));
   final client = LeaderboardClient();
   ref.onDispose(client.dispose);
   return client.load();

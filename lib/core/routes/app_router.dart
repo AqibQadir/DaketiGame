@@ -1,3 +1,5 @@
+import '../../features/runner/presentation/screens/runner_test_screen.dart';
+import '../../features/runner/presentation/screens/runner_history_screen.dart';
 import '../../features/access/presentation/launch_access_gate.dart';
 import '../../features/auth/presentation/screens/profile_setup_gate.dart';
 import 'package:flutter/material.dart';
@@ -40,6 +42,8 @@ import '../../features/game/presentation/screens/waiting_room_screen.dart';
 import '../../features/game/presentation/screens/game_results_screen.dart';
 import '../../features/access/presentation/waitlist_screen.dart';
 import '../../features/auth/presentation/screens/account_link_screen.dart';
+import '../../features/wallet/presentation/wallet_screen.dart';
+import '../../features/friends/presentation/friends_screen.dart';
 import 'app_routes.dart';
 import 'fixed_background_page_route.dart';
 import 'game_popup_route.dart';
@@ -61,6 +65,8 @@ class AppRouter {
             AppRoutes.tables,
             AppRoutes.tableRoom,
             AppRoutes.game,
+            AppRoutes.bonusRunner,
+            AppRoutes.bonusHistory,
             AppRoutes.terms,
             AppRoutes.privacy
           }.contains(settings.name) ||
@@ -119,6 +125,10 @@ class AppRouter {
         return page(const SettingsScreen());
       case AppRoutes.profile:
         return page(const ProfileScreen());
+      case AppRoutes.bonusRunner:
+        return page(const RunnerTestScreen());
+      case AppRoutes.bonusHistory:
+        return page(const RunnerHistoryScreen());
       case AppRoutes.gameHistory:
         return page(const GameHistoryScreen());
       case AppRoutes.support:
@@ -146,7 +156,10 @@ class AppRouter {
           returnRoute: arguments is String ? arguments : AppRoutes.welcome,
         ));
       case AppRoutes.friends:
-        return page(const MultiplayerScreen());
+        return page(FriendsScreen(
+            initialTab: settings.arguments is FriendsTab
+                ? settings.arguments as FriendsTab
+                : FriendsTab.friends));
       case AppRoutes.baithak:
         return page(const BaithakScreen());
       case AppRoutes.myClan:
@@ -159,6 +172,8 @@ class AppRouter {
         return page(const PersonalChatScreen());
       case AppRoutes.dukan:
         return page(const DukanScreen());
+      case AppRoutes.wallet:
+        return page(const WalletScreen());
       case AppRoutes.sideQuests:
         return page(const SideQuestsScreen());
       case AppRoutes.tables:

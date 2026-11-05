@@ -13,6 +13,7 @@ import '../../../../core/widgets/glass_panel.dart';
 import '../../domain/models/daketi_game.dart';
 import '../controllers/game_controller.dart';
 import '../controllers/custom_room_details.dart';
+import '../../../tables/domain/table_match_selection.dart';
 
 class WaitingRoomScreen extends ConsumerStatefulWidget {
   const WaitingRoomScreen({super.key});
@@ -66,6 +67,10 @@ class _WaitingRoomScreenState extends ConsumerState<WaitingRoomScreen> {
     final game = session.game;
     final details = ref.watch(customRoomDetailsProvider);
     final roomDetails = details?.gameId == session.gameId ? details : null;
+    var stageTitle = game?.stage ?? '';
+    for (final tier in TableTier.values) {
+      if (tier.name == game?.stage) stageTitle = tier.title;
+    }
     final currentPlayer = game?.playerById(session.playerId);
     final isReady = currentPlayer?.isReady ?? false;
     final playerCount = game?.players.length ?? 0;
@@ -98,12 +103,26 @@ class _WaitingRoomScreenState extends ConsumerState<WaitingRoomScreen> {
                               style: const TextStyle(color: AppColors.orange)),
                           const SizedBox(height: 8),
                         ],
+                        if ((game?.entryFee ?? 0) > 0) ...[
+                          Text('${game!.city?.toUpperCase()} • $stageTitle',
+                              style: const TextStyle(color: AppColors.orange)),
+                          Text(
+                              '${game.entryFee} coins each • ${game.entryFee * capacity} coin pot'),
+                          const Text(
+                              'Stakes are held only when everyone is ready.',
+                              style: TextStyle(fontSize: 10)),
+                        ],
                         const Text(
                           'PRIVATE TEAM ROOM',
                           style: TextStyle(
                               fontFamily: 'Dirty Brush', fontSize: 28),
                         ),
                         const SizedBox(height: 8),
+                        TextButton.icon(
+                            onPressed: () =>
+                                Navigator.pushNamed(context, AppRoutes.friends),
+                            icon: const Icon(Icons.person_add_alt),
+                            label: const Text('Invite friends')),
                         const Text(
                           'SHARE THIS CODE WITH YOUR TEAM',
                           style: TextStyle(color: Colors.white60, fontSize: 10),

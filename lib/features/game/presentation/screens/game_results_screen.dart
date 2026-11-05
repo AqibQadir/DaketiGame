@@ -11,6 +11,9 @@ import '../../../../core/widgets/game_alert.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/widgets/game_icon_button.dart';
 import '../controllers/game_controller.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../friends/domain/friends_controller.dart';
+import '../../../friends/presentation/widgets/player_actions.dart';
 
 class GameResultsScreen extends ConsumerStatefulWidget {
   const GameResultsScreen({super.key});
@@ -26,6 +29,7 @@ class _GameResultsScreenState extends ConsumerState<GameResultsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final session = ref.read(gameControllerProvider);
+      if (session.settlement?.outcome == 'no_winner') return;
       if (session.playerId != null && session.winner == session.playerId) {
         GameSoundService.roundWon();
       } else if (session.winner != 'draw') {
@@ -36,8 +40,14 @@ class _GameResultsScreenState extends ConsumerState<GameResultsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final signedIn =
+        ref.watch(authControllerProvider.select((s) => s.isAuthenticated));
+    final social = signedIn ? ref.watch(friendsProvider) : null;
     final session = ref.watch(gameControllerProvider);
     final game = session.game;
+    final settlement = session.settlement;
+    final paidWinner =
+        settlement?.outcome == 'win' ? settlement?.winnerPlayerId : null;
     final identities = game == null
         ? <String, MatchPlayerIdentity>{}
         : matchPlayerIdentities(
@@ -59,6 +69,10 @@ class _GameResultsScreenState extends ConsumerState<GameResultsScreen> {
             const <Map<String, dynamic>>[]);
     final scores = List<Map<String, dynamic>>.of(rawScores)
       ..sort((a, b) {
+        if (paidWinner != null &&
+            (a['id'] == paidWinner || b['id'] == paidWinner)) {
+          return a['id'] == paidWinner ? -1 : 1;
+        }
         final aScore = (a['score'] as num?)?.toInt() ?? 0;
         final bScore = (b['score'] as num?)?.toInt() ?? 0;
         final scoreOrder = bScore.compareTo(aScore);
@@ -81,7 +95,7 @@ class _GameResultsScreenState extends ConsumerState<GameResultsScreen> {
                 fit: BoxFit.contain,
                 child: SizedBox(
                   width: 760,
-                  height: 350,
+                  height: settlement == null ? 350 : 455,
                   child: Stack(
                     children: [
                       if (session.playerId != null &&
@@ -170,8 +184,20 @@ class _GameResultsScreenState extends ConsumerState<GameResultsScreen> {
                                       color: Color(0xFFFFCF74),
                                       fontSize: 10,
                                       letterSpacing: 2)),
+                            if (settlement != null) ...[
+                              const SizedBox(height: 8),
+                              Text(settlement.describe(session.playerId),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                      color: Color(0xFFFFCF74), fontSize: 12)),
+                              TextButton(
+                                  onPressed: () => Navigator.pushNamed(
+                                      context, AppRoutes.wallet),
+                                  child: const Text('View wallet')),
+                            ],
                             const SizedBox(height: 10),
-                            if (scores.isEmpty)
+                            if (scores.isEmpty &&
+                                settlement?.outcome != 'no_winner')
                               const Padding(
                                   padding: EdgeInsets.all(24),
                                   child: Text('Waiting for final scores',
@@ -180,29 +206,54 @@ class _GameResultsScreenState extends ConsumerState<GameResultsScreen> {
                               final score = entry.$2;
                               final points =
                                   (score['score'] as num?)?.toInt() ?? 0;
-                              final rank = 1 +
-                                  scores
-                                      .where((other) =>
-                                          ((other['score'] as num?)?.toInt() ??
-                                              0) >
-                                          points)
-                                      .length;
+                              final rank = paidWinner == score['id']
+                                  ? 1
+                                  : (paidWinner == null ? 1 : 2) +
+                                      scores
+                                          .where((other) =>
+                                              other['id'] != paidWinner &&
+                                              ((other['score'] as num?)
+                                                          ?.toInt() ??
+                                                      0) >
+                                                  points)
+                                          .length;
                               final id = score['id']?.toString();
                               final winner = id == session.winner ||
                                   (sharedFirst && rank == 1);
-                              return _ResultRow(
-                                avatarAsset: identities[id]?.avatarAsset ??
-                                    AppAssets.playerAvatar,
-                                name: identities[id]?.name ??
-                                    score['name']?.toString() ??
-                                    'Player',
-                                points: points,
-                                rank: rank,
-                                winner: winner,
-                                local: id == session.playerId,
-                                last: entry.$1 == scores.length - 1 && !winner,
-                                compact: scores.length > 3,
-                              );
+                              final accountPlayer = game?.playerById(id);
+                              final accountId = accountPlayer?.userId;
+                              final blocked = social?.blocked
+                                      .any((p) => p.id == accountId) ==
+                                  true;
+                              return InkWell(
+                                  onTap: signedIn &&
+                                          accountId != null &&
+                                          id != session.playerId &&
+                                          !blocked
+                                      ? () => showPlayerActions(
+                                          context,
+                                          ref,
+                                          SocialPlayer(
+                                              id: accountId,
+                                              name: accountPlayer!.name),
+                                          gameId: session.gameId)
+                                      : null,
+                                  child: _ResultRow(
+                                    avatarAsset: identities[id]?.avatarAsset ??
+                                        AppAssets.playerAvatar,
+                                    name: blocked
+                                        ? 'Blocked player'
+                                        : identities[id]?.name ??
+                                            score['name']?.toString() ??
+                                            'Player',
+                                    points: points,
+                                    rank: rank,
+                                    winner: winner,
+                                    local: id == session.playerId,
+                                    last: entry.$1 == scores.length - 1 &&
+                                        !winner,
+                                    compact: scores.length > 3,
+                                  ));
                             }),
                           ]),
                         ),
@@ -374,7 +425,7 @@ class _ResultRow extends StatelessWidget {
                   children: [
                     CircleAvatar(
                         radius: 15,
-                        backgroundColor: Color(0xFFB7B5A1),
+                        backgroundColor: const Color(0xFFB7B5A1),
                         backgroundImage: AssetImage(avatarAsset)),
                     Positioned(
                         right: -1,

@@ -25,6 +25,8 @@ import '../controllers/game_controller.dart';
 import '../widgets/police_siren_overlay.dart';
 import '../widgets/fanned_card_hand.dart';
 import '../widgets/opening_deal_overlay.dart';
+import '../widgets/opening_cards_reveal.dart';
+import '../widgets/reconnect_countdowns.dart';
 import '../widgets/table_card_slots.dart';
 import '../../domain/models/game_reaction.dart';
 import '../widgets/game_reactions.dart';
@@ -35,7 +37,6 @@ const _darkGold = Color(0xFF533718);
 const _cream = Color(0xFFE4C58D);
 const _panelBlack = Color(0xFF11130F);
 const _panelGreen = Color(0xFF1B291E);
-const _turnDurationSeconds = 20;
 
 class _StealAnimation {
   const _StealAnimation({required this.id});
@@ -84,6 +85,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   _DrawAnimation? drawAnimation;
   int drawAnimationId = 0;
   int openingDealPhase = 0;
+  Timer? openingActionsTimer;
   final stealCounter = TurnStealCounter();
   Offset playedCardOrigin = const Offset(560, 330);
 
@@ -276,8 +278,11 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   @override
   void initState() {
     super.initState();
-    if (ref.read(gameControllerProvider).isResumedGame) {
+    final initial = ref.read(gameControllerProvider);
+    if (initial.isResumedGame) {
       openingDealPhase = 2;
+    } else if (initial.game?.opening != null) {
+      openingDealPhase = initial.openingInProgress ? -1 : 2;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -291,6 +296,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
   @override
   void dispose() {
+    openingActionsTimer?.cancel();
     presentationTimer?.cancel();
     for (final timer in reactionTimers.values) {
       timer.cancel();
@@ -509,10 +515,12 @@ class _GameScreenState extends ConsumerState<GameScreen> {
           side: const BorderSide(color: _gold),
         ),
         title: const GameDialogTitle('LEAVE MATCH?'),
-        content: const Text(
-          'Are you sure you want to leave the match?',
+        content: Text(
+          (ref.read(gameControllerProvider).game?.entryFee ?? 0) > 0
+              ? 'Leaving starts the server reconnect window. If you do not return in time, you forfeit your stake. You can rejoin from Home.'
+              : 'Are you sure you want to leave the match?',
           textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.white70, fontSize: 14),
+          style: const TextStyle(color: Colors.white70, fontSize: 14),
         ),
         actionsAlignment: MainAxisAlignment.center,
         actions: [
@@ -544,7 +552,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   @override
   Widget build(BuildContext context) {
     ref.listen(gameControllerProvider, (previous, next) {
-      if (previous?.winner == null && next.winner != null) {
+      if (previous?.hasEnded != true && next.hasEnded) {
         Navigator.pushNamed(context, AppRoutes.results);
       }
       if (previous?.recoveryFailed != true && next.recoveryFailed) {
@@ -645,6 +653,19 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                       onTableDealt: () {
                         if (!mounted || openingDealPhase == 2) return;
                         setState(() => openingDealPhase = 2);
+                        final untilStart = (session.game?.turnStartTime ?? 0) -
+                            DateTime.now().millisecondsSinceEpoch;
+                        openingActionsTimer?.cancel();
+                        openingActionsTimer = Timer(
+                            Duration(
+                                milliseconds:
+                                    untilStart > 0 ? untilStart + 1 : 0), () {
+                          if (mounted) {
+                            ref
+                                .read(gameControllerProvider.notifier)
+                                .loadAvailableActions();
+                          }
+                        });
                         if (session.isCurrentPlayersTurn) {
                           GameSoundService.nextPlayerMove();
                         }
@@ -971,6 +992,21 @@ class _Board extends StatelessWidget {
           onSelected: (action) {
             if (action == 'leave') {
               onExit();
+            } else if (action == 'opening' && game.opening != null) {
+              showDialog<void>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                          title: const Text('Opening cards'),
+                          content: SizedBox(
+                              width: 580,
+                              child: OpeningCardsHistory(
+                                  game: game,
+                                  cardBuilder: (card) => _Card(card, 54, 80))),
+                          actions: [
+                            TextButton(
+                                onPressed: () => Navigator.pop(context),
+                                child: const Text('Close'))
+                          ]));
             } else if (action == 'settings') {
               Navigator.pushNamed(context, AppRoutes.settings);
             }
@@ -988,6 +1024,9 @@ class _Board extends StatelessWidget {
                         fontWeight: FontWeight.w600)),
               ),
             ),
+            if (game.opening != null)
+              const PopupMenuItem(
+                  value: 'opening', child: Text('Opening cards')),
             const PopupMenuItem(
               value: 'settings',
               height: 54,
@@ -1042,7 +1081,7 @@ class _Board extends StatelessWidget {
                 isActive: game.currentPlayerId == topOpponent.id,
                 game: game,
                 timerRevision: session.turnTimerRevision,
-                timerPaused: stealAnimation != null,
+                timerPaused: stealAnimation != null || openingDealPhase < 2,
                 showHand: openingDealPhase >= 1,
                 dealingCardCount: dealingCountFor(topOpponent.id),
                 identityScale: isFourPlayerMatch ? 1.08 : 1,
@@ -1078,7 +1117,7 @@ class _Board extends StatelessWidget {
                 isActive: game.currentPlayerId == leftOpponent.id,
                 game: game,
                 timerRevision: session.turnTimerRevision,
-                timerPaused: stealAnimation != null,
+                timerPaused: stealAnimation != null || openingDealPhase < 2,
                 showHand: openingDealPhase >= 1,
                 dealingCardCount: dealingCountFor(leftOpponent.id),
                 handLeft: 30,
@@ -1110,7 +1149,7 @@ class _Board extends StatelessWidget {
                 isActive: game.currentPlayerId == rightOpponent.id,
                 game: game,
                 timerRevision: session.turnTimerRevision,
-                timerPaused: stealAnimation != null,
+                timerPaused: stealAnimation != null || openingDealPhase < 2,
                 showHand: openingDealPhase >= 1,
                 dealingCardCount: dealingCountFor(rightOpponent.id),
                 handLeft: 33,
@@ -1197,7 +1236,7 @@ class _Board extends StatelessWidget {
             isLocal: true,
             game: game,
             timerRevision: session.turnTimerRevision,
-            timerPaused: stealAnimation != null,
+            timerPaused: stealAnimation != null || openingDealPhase < 2,
             onTimeout: onTurnTimeout,
           )),
       if (openingDealPhase >= 2 &&
@@ -1271,6 +1310,38 @@ class _Board extends StatelessWidget {
           deals: animation.deals,
           onComplete: onDrawAnimationComplete,
         ),
+      if (player?.forfeited == true)
+        const Positioned(
+            left: 250,
+            right: 250,
+            bottom: 105,
+            child: Text(
+                'You forfeited this match. No city progress will be earned.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFFFFC575), fontSize: 12))),
+      if (session.reconnectWindows.isNotEmpty ||
+          (game.entryFee > 0 &&
+              game.players.any((p) => !p.isConnected && !p.forfeited)))
+        Positioned(
+            left: 210,
+            right: 210,
+            top: 8,
+            child: ReconnectCountdowns(
+                windows: session.reconnectWindows,
+                disconnectedNames: [
+                  for (final p in game.players)
+                    if (!p.isConnected &&
+                        !p.forfeited &&
+                        !session.reconnectWindows.containsKey(p.id))
+                      p.name
+                ])),
+      if (openingDealPhase == -1 && game.opening != null)
+        Positioned.fill(
+            child: OpeningCardsReveal(
+                key: ValueKey('opening-${game.gameId}'),
+                game: game,
+                cardBuilder: (card) => _Card(card, 61, 91),
+                onComplete: onTableDealt)),
       if (openingDealPhase == 0)
         OpeningDealOverlay(
           playerCount: game.players.length,
@@ -1609,6 +1680,9 @@ class _MedallionState extends State<_Medallion> with WidgetsBindingObserver {
     );
   }
 
+  int get turnDurationSeconds =>
+      widget.game.turnTimeLimit > 0 ? widget.game.turnTimeLimit : 30;
+
   double calculateProgress() {
     if (widget.timerPaused) return 0;
     final raw = widget.game.turnStartTime;
@@ -1619,7 +1693,7 @@ class _MedallionState extends State<_Medallion> with WidgetsBindingObserver {
             : raw;
     return (1 -
             (DateTime.now().millisecondsSinceEpoch - started) /
-                (_turnDurationSeconds * 1000))
+                (turnDurationSeconds * 1000))
         .clamp(0.0, 1.0);
   }
 
@@ -1631,9 +1705,9 @@ class _MedallionState extends State<_Medallion> with WidgetsBindingObserver {
         : raw < 100000000000
             ? raw * 1000
             : raw;
-    return (_turnDurationSeconds -
+    return (turnDurationSeconds -
             (DateTime.now().millisecondsSinceEpoch - started) ~/ 1000)
-        .clamp(0, _turnDurationSeconds);
+        .clamp(0, turnDurationSeconds);
   }
 
   void updateCountdown() {
@@ -1687,7 +1761,7 @@ class _MedallionState extends State<_Medallion> with WidgetsBindingObserver {
       fallbackStart = DateTime.now().millisecondsSinceEpoch;
       // Every presented move gets a full turn, even if the server timestamp
       // is stale. Finishing the steal animation starts a fresh countdown.
-      useFallbackStart = true;
+      useFallbackStart = widget.game.opening == null;
       lastAlert = null;
       timeoutSent = false;
       remaining = calculateRemaining();

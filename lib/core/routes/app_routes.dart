@@ -1,4 +1,6 @@
 class AppRoutes {
+  static const bonusRunner = '/bonus/runner';
+  static const bonusHistory = '/bonus/history';
   AppRoutes._();
 
   static const String waitlist = '/waitlist';
@@ -33,6 +35,7 @@ class AppRoutes {
   static const String chatLobby = '/baithak/chat-lobby';
   static const String personalChat = '/baithak/personal-chat';
   static const String dukan = '/dukan';
+  static const String wallet = '/wallet';
   static const String sideQuests = '/side-quests';
   static const String tables = '/tables';
   static const String tableRoom = '/tables/room';

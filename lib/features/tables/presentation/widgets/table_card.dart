@@ -15,6 +15,9 @@ class TableCard extends StatelessWidget {
     required this.onTap,
     this.imageAsset,
     this.buttonText = 'Enter Match',
+    this.rewardLabel = 'REQUIRED XP',
+    this.buyInLabel = 'BUY IN',
+    this.disabled = false,
     this.wholeCardClickable = false,
     this.locked = false,
     this.purple = false,
@@ -23,12 +26,16 @@ class TableCard extends StatelessWidget {
   final VoidCallback onTap;
   final String? imageAsset;
   final String buttonText;
+  final String rewardLabel;
+  final String buyInLabel;
+  final bool disabled;
   final bool locked, purple;
   final bool wholeCardClickable;
 
   @override
   Widget build(BuildContext context) {
-    final highlighted = CardCarouselSelection.of(context) && !locked;
+    final highlighted =
+        CardCarouselSelection.of(context) && !locked && !disabled;
     final frame = highlighted ? AppColors.orange : const Color(0xFF77736A);
     final card = Container(
       height: 226,
@@ -90,13 +97,13 @@ class TableCard extends StatelessWidget {
             child: Row(children: [
               Expanded(
                   child: _Value(
-                      label: 'BUY IN',
+                      label: buyInLabel,
                       icon: Icons.monetization_on_outlined,
                       value: buyIn)),
               Container(width: 1, height: 30, color: Colors.white54),
               Expanded(
                   child: _Value(
-                      label: 'REQUIRED XP',
+                      label: rewardLabel,
                       icon: Icons.handshake,
                       value: reward)),
             ]),
@@ -108,7 +115,7 @@ class TableCard extends StatelessWidget {
               right: 10,
               child: Center(
                   child: IgnorePointer(
-                      ignoring: locked,
+                      ignoring: locked || disabled,
                       child: GameButton(
                         text: buttonText,
                         width: 118,
@@ -119,12 +126,13 @@ class TableCard extends StatelessWidget {
                         onTap: onTap,
                       ))),
             ),
-          if (locked) ...[
+          if (locked || disabled) ...[
             const Positioned.fill(
                 child:
                     IgnorePointer(child: ColoredBox(color: Color(0x99000000)))),
-            const Center(
-                child: Icon(Icons.lock, color: Color(0xFF8B673B), size: 44)),
+            if (locked)
+              const Center(
+                  child: Icon(Icons.lock, color: Color(0xFF8B673B), size: 44)),
           ],
         ]),
       ),
@@ -132,13 +140,15 @@ class TableCard extends StatelessWidget {
     if (!wholeCardClickable) return card;
     return Semantics(
       button: true,
-      enabled: !locked,
+      enabled: !locked && !disabled,
       label: 'Enter $title',
       child: MouseRegion(
-        cursor: locked ? SystemMouseCursors.basic : SystemMouseCursors.click,
+        cursor: locked || disabled
+            ? SystemMouseCursors.basic
+            : SystemMouseCursors.click,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: locked ? null : onTap,
+          onTap: locked || disabled ? null : onTap,
           child: card,
         ),
       ),

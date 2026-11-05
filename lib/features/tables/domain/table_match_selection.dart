@@ -1,10 +1,10 @@
 import 'table_room.dart';
 
 enum TableTier {
-  silver('ADDA', 'LOW STAKES', '100', '100', 'STARTER'),
-  gold('MEHFIL', 'MID STAKES', '500', '700', 'POPULAR'),
-  platinum('NAWABI', 'HIGHEST STAKES', '2000', '2500', ''),
-  diamond('BAAZI', 'EXCLUSIVE STAKES', '10K', '100', '');
+  silver('ADDA', 'LOW STAKES', '100', '0', 'STARTER'),
+  gold('MEHFIL', 'MID STAKES', '300', '10', 'POPULAR'),
+  platinum('NAWABI', 'HIGHEST STAKES', '500', '25', ''),
+  diamond('BAAZI', 'EXCLUSIVE STAKES', '700', '45', '');
 
   const TableTier(
       this.title, this.subtitle, this.buyIn, this.reward, this.badge);

@@ -45,10 +45,14 @@ class RecoveryRest extends GameRestClient {
   RecoveryRest() : super(baseUrl: 'http://localhost');
   String status = 'playing';
   bool offline = false;
+  int entryFee = 0;
+  bool forfeited = false;
   @override
   Future<DaketiGame> getGame(String gameId) async {
     if (offline) throw const GameApiException('Offline');
-    return DaketiGame.fromJson(snapshot(status: status));
+    final data = {...snapshot(status: status), 'entryFee': entryFee};
+    data['players'][0]['forfeited'] = forfeited;
+    return DaketiGame.fromJson(data);
   }
 }
 
@@ -60,10 +64,11 @@ class RecoverySocket extends GameSocketService {
   String playerId = 'p0';
   bool reclaimed = false;
   bool redactJoinHand = false;
+  int entryFee = 0;
   bool loseMembershipOnce = false;
   String? receivedReconnectToken;
   Map<String, dynamic> currentSnapshot() {
-    final value = snapshot();
+    final value = {...snapshot(), 'entryFee': entryFee};
     value['currentPlayerId'] = playerId;
     (value['players'] as List).first['id'] = playerId;
     if (redactJoinHand) {
@@ -384,5 +389,24 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(storage.saved, isNull);
     expect(controller.state.previousGame, isNull);
+  });
+  test(
+      'leaving a coin match preserves the seat token for the server grace window',
+      () async {
+    socket.entryFee = rest.entryFee = 300;
+    await join();
+    await controller.leaveMatch();
+    expect(controller.state.gameId, isNull);
+    expect(storage.saved!.reconnectToken, 'seat-secret');
+    expect(controller.state.previousGame!.reconnectToken, 'seat-secret');
+    socket.reclaimed = true;
+    expect(await controller.resumePreviousGame(), true);
+    expect(socket.receivedReconnectToken, 'seat-secret');
+  });
+  test('a forfeited saved seat is not offered as a resumable match', () async {
+    await join();
+    rest.forfeited = true;
+    expect(await controller.hasActivePreviousGame(), false);
+    expect(storage.saved, isNull);
   });
 }
