@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_assets.dart';
+import '../../../../core/widgets/city_card_back.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../domain/models/game_card.dart';
 
@@ -258,7 +258,7 @@ class _FlyingCard extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(2),
           child: Image.asset(
-            card.isHidden ? AppAssets.cardBack : _cardAsset(card),
+            card.isHidden ? CityCardBack.of(context) : _cardAsset(card),
             fit: BoxFit.fill,
             filterQuality: FilterQuality.high,
           ),

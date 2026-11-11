@@ -8,36 +8,64 @@ class FocusedCardCarousel extends StatefulWidget {
       required this.itemCount,
       required this.itemBuilder,
       required this.pageKey,
-      required this.label});
+      required this.label,
+      this.visibleCards,
+      this.looping = true,
+      this.leadingCard});
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
   final Key pageKey;
   final String label;
+  final int? visibleCards;
+  final bool looping;
+  final Widget? leadingCard;
 
   @override
   State<FocusedCardCarousel> createState() => _FocusedCardCarouselState();
 }
 
 class _FocusedCardCarouselState extends State<FocusedCardCarousel> {
-  late final PageController _controller;
+  late PageController _controller;
   int _selected = 0;
+  int get _positions => widget.looping
+      ? widget.itemCount
+      : (widget.itemCount - (widget.visibleCards ?? 1) + 1)
+          .clamp(1, widget.itemCount);
+  int get _focusOffset => !widget.looping && widget.visibleCards != null
+      ? (widget.visibleCards! - 1) ~/ 2
+      : 0;
 
   @override
   void initState() {
     super.initState();
-    // Start far inside a repeating strip so the first card has neighbors on
-    // both sides immediately, without changing the logical city/tier order.
-    _controller = PageController(
-      viewportFraction: .23,
-      initialPage: widget.itemCount * 1000,
-    );
+    _controller = _newController();
+  }
+
+  PageController _newController() => PageController(
+        viewportFraction:
+            widget.visibleCards == null ? .23 : 1 / widget.visibleCards!,
+        initialPage: widget.looping ? widget.itemCount * 1000 : 0,
+      );
+
+  @override
+  void didUpdateWidget(FocusedCardCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.itemCount != widget.itemCount ||
+        oldWidget.visibleCards != widget.visibleCards ||
+        oldWidget.looping != widget.looping) {
+      _controller.dispose();
+      _controller = _newController();
+      _selected = 0;
+    }
   }
 
   void _go(int index) {
     final current = _controller.page?.round() ?? _controller.initialPage;
     var delta = index - _selected;
-    if (delta > widget.itemCount / 2) delta -= widget.itemCount;
-    if (delta < -widget.itemCount / 2) delta += widget.itemCount;
+    if (widget.looping) {
+      if (delta > widget.itemCount / 2) delta -= widget.itemCount;
+      if (delta < -widget.itemCount / 2) delta += widget.itemCount;
+    }
     _controller.animateToPage(current + delta,
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic);
@@ -49,39 +77,60 @@ class _FocusedCardCarouselState extends State<FocusedCardCarousel> {
     super.dispose();
   }
 
+  Widget _pages() => PageView.builder(
+        key: widget.pageKey,
+        controller: _controller,
+        padEnds: widget.looping || widget.visibleCards == null,
+        itemCount: widget.looping ? null : widget.itemCount,
+        onPageChanged: (index) => setState(() => _selected = widget.looping
+            ? index % widget.itemCount
+            : index.clamp(0, _positions - 1)),
+        itemBuilder: (context, index) => AnimatedBuilder(
+          animation: _controller,
+          child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: widget.itemBuilder(context, index % widget.itemCount)),
+          builder: (context, child) {
+            final page =
+                _controller.hasClients && _controller.position.haveDimensions
+                    ? _controller.page ?? 0
+                    : _controller.initialPage.toDouble();
+            final focus = page + _focusOffset;
+            final distance = (focus - index).abs().clamp(0.0, 1.0);
+            return Transform(
+              key:
+                  ValueKey('${widget.label}-scale-${index % widget.itemCount}'),
+              alignment: Alignment.center,
+              transform: Matrix4.diagonal3Values(1 - .04 * distance,
+                  1 - (widget.visibleCards == null ? .16 : .10) * distance, 1),
+              child: CardCarouselSelection(
+                selected: index == focus.round(),
+                child: child!,
+              ),
+            );
+          },
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => Column(children: [
         Expanded(
-            child: PageView.builder(
-          key: widget.pageKey,
-          controller: _controller,
-          onPageChanged: (index) =>
-              setState(() => _selected = index % widget.itemCount),
-          itemBuilder: (context, index) => AnimatedBuilder(
-            animation: _controller,
-            child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: widget.itemBuilder(context, index % widget.itemCount)),
-            builder: (context, child) {
-              final page =
-                  _controller.hasClients && _controller.position.haveDimensions
-                      ? _controller.page ?? 0
-                      : _controller.initialPage.toDouble();
-              final distance = (page - index).abs().clamp(0.0, 1.0);
-              return Transform(
-                key: ValueKey(
-                    '${widget.label}-scale-${index % widget.itemCount}'),
-                alignment: Alignment.center,
-                transform: Matrix4.diagonal3Values(
-                    1 - .04 * distance, 1 - .16 * distance, 1),
-                child: CardCarouselSelection(
-                  selected: index == page.round(),
-                  child: child!,
-                ),
-              );
-            },
-          ),
-        )),
+            child: widget.leadingCard == null
+                ? _pages()
+                : LayoutBuilder(
+                    builder: (context, constraints) => Row(children: [
+                          SizedBox(
+                              width: constraints.maxWidth /
+                                  ((widget.visibleCards ?? 3) + 1),
+                              child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 4),
+                                  child: Transform.scale(
+                                      scaleX: .96,
+                                      scaleY: .90,
+                                      child: widget.leadingCard))),
+                          Expanded(child: ClipRect(child: _pages())),
+                        ]))),
         SizedBox(
             height: 24,
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -89,7 +138,7 @@ class _FocusedCardCarouselState extends State<FocusedCardCarousel> {
                   style:
                       const TextStyle(fontSize: 10, color: Color(0xFFE9D1A0))),
               const SizedBox(width: 8),
-              for (var i = 0; i < widget.itemCount; i++)
+              for (var i = 0; i < _positions; i++)
                 Semantics(
                     button: true,
                     selected: i == _selected,
@@ -112,7 +161,7 @@ class _FocusedCardCarouselState extends State<FocusedCardCarousel> {
                                         borderRadius:
                                             BorderRadius.circular(5))))))),
               const SizedBox(width: 8),
-              Text('${_selected + 1} / ${widget.itemCount}',
+              Text('${_selected + 1} / $_positions',
                   style:
                       const TextStyle(fontSize: 10, color: Color(0xFFE9D1A0))),
             ])),

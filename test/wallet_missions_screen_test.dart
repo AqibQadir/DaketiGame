@@ -65,9 +65,11 @@ void main() {
         walletProvider(0).overrideWith((ref) async => data),
       ], child: const MaterialApp(home: WalletScreen())));
       await tester.pumpAndSettle();
-      expect(find.text('Available: 500 coins'), findsOneWidget);
-      expect(find.text('Reserved: 300 coins'), findsOneWidget);
+      expect(find.text('500 coins'), findsOneWidget);
+      expect(find.text('300 coins'), findsOneWidget);
       expect(find.textContaining('room 0472'), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, -160));
+      await tester.pumpAndSettle();
       expect(find.text('-300'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

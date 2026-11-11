@@ -16,10 +16,8 @@ import '../../../auth/presentation/controllers/guest_name_provider.dart';
 import '../../../tables/presentation/widgets/city_table_cards.dart';
 import '../../../game/presentation/controllers/game_controller.dart';
 import '../../../game/domain/models/daketi_game.dart';
-import '../controllers/online_players_provider.dart';
 import '../../../wallet/domain/starting_balance.dart';
 import '../../../friends/domain/friends_controller.dart';
-import '../../../auth/presentation/widgets/account_required_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -60,21 +58,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         game?.status == DaketiGameStatus.waiting
             ? AppRoutes.waitingRoom
             : AppRoutes.game);
-  }
-
-  void _openFriends() {
-    final auth = ref.read(authControllerProvider);
-    if (!auth.isAuthenticated) {
-      showFriendsSignupAlert(context);
-      return;
-    }
-    if (auth.isAuthenticated && auth.user == null) {
-      ref.read(authControllerProvider.notifier).refreshSession();
-      showGameAlert(context, 'Loading your profile. Try again.');
-      return;
-    }
-    Navigator.pushNamed(context, AppRoutes.multiplayer,
-        arguments: auth.user?.name ?? '');
   }
 
   Widget buildCounter({
@@ -193,11 +176,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         icon: Icons.monetization_on,
                         value: balance.coinLabel,
                       )),
-                  const SizedBox(width: 10),
-                  buildCounter(
-                    icon: Icons.account_balance_wallet,
-                    value: 'Rs ${balance.rupees}',
-                  ),
                 ],
               ),
             ),
@@ -222,17 +200,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               bottom: 18,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 GameIconButton(
-                    icon: Icons.groups,
-                    label: 'Play with friends',
+                    icon: Icons.task_alt,
+                    label: 'Daily missions',
                     showLabel: false,
-                    onTap: _openFriends),
+                    onTap: () => Navigator.pushNamed(
+                        context,
+                        auth.isAuthenticated
+                            ? AppRoutes.sideQuests
+                            : AppRoutes.login)),
               ]),
             ),
-            Positioned(
-                left: 210,
-                right: 210,
-                bottom: 22,
-                child: Center(child: _OnlinePlayersCount())),
             const Positioned(
               left: 0,
               right: 0,
@@ -244,36 +221,5 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         )),
       ),
     );
-  }
-}
-
-class _OnlinePlayersCount extends ConsumerWidget {
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final online = ref.watch(onlinePlayersProvider);
-    final text = online.when(
-      data: (count) => '$count players online',
-      loading: () => 'Checking online players…',
-      error: (_, __) => 'Online players unavailable',
-    );
-    return Semantics(
-        liveRegion: true,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-              color: Colors.black54,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white12)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.circle,
-                size: 7,
-                color: online.hasValue && !online.hasError
-                    ? const Color(0xFF74CE8B)
-                    : Colors.white38),
-            const SizedBox(width: 7),
-            Text(text,
-                style: const TextStyle(fontSize: 11, color: Colors.white70)),
-          ]),
-        ));
   }
 }

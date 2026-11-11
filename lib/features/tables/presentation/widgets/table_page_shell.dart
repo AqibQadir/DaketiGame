@@ -13,8 +13,10 @@ class TablePageShell extends StatelessWidget {
     required this.child,
     this.backgroundAsset,
     this.titlePlateAsset,
+    this.bottomRight,
   });
 
+  final Widget? bottomRight;
   final String title;
   final Widget child;
   final String? backgroundAsset;
@@ -73,6 +75,8 @@ class TablePageShell extends StatelessWidget {
                   Positioned(
                       left: 0, right: 0, top: 80, bottom: 64, child: child),
                   const GameNavigationFooter(),
+                  if (bottomRight != null)
+                    Positioned(right: 18, bottom: 18, child: bottomRight!),
                 ],
               ),
             ),

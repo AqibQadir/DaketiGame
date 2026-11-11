@@ -66,8 +66,7 @@ void main() {
     await tester.tap(find.text('EDIT').last);
     await tester.pumpAndSettle();
     expect(find.text('EDIT PROFILE'), findsOneWidget);
-    await tester.ensureVisible(find.text('CANCEL'));
-    await tester.tap(find.text('CANCEL'));
+    await tester.tap(find.byTooltip('Close dialog'));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('REGIONAL'), findsOneWidget);

@@ -1,3 +1,5 @@
+import '../../../../core/widgets/game_alert.dart';
+import '../../../auth/presentation/widgets/account_required_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
@@ -20,6 +22,33 @@ class CityTableCards extends ConsumerWidget {
       pageKey: const ValueKey('city-pages'),
       label: 'Cities',
       itemCount: TableRoom.values.length,
+      visibleCards: 3,
+      looping: false,
+      leadingCard: TableCard(
+        key: const ValueKey('multiplayer-card'),
+        title: 'MULTIPLAYER',
+        subtitle: 'CREATE OR JOIN A ROOM',
+        buyIn: '',
+        reward: '',
+        badge: '',
+        showValues: false,
+        centerIcon: Icons.groups,
+        wholeCardClickable: true,
+        onTap: () {
+          final auth = ref.read(authControllerProvider);
+          if (!auth.isAuthenticated) {
+            showFriendsSignupAlert(context);
+            return;
+          }
+          if (auth.user == null) {
+            ref.read(authControllerProvider.notifier).refreshSession();
+            showGameAlert(context, 'Loading your profile. Try again.');
+            return;
+          }
+          Navigator.pushNamed(context, AppRoutes.multiplayer,
+              arguments: auth.user!.name);
+        },
+      ),
       itemBuilder: (context, index) {
         final city = TableRoom.values[index];
         return TableCard(
@@ -39,7 +68,7 @@ class CityTableCards extends ConsumerWidget {
             rewardLabel: 'CITY GAMES',
             badge: '',
             wholeCardClickable: true,
-            imageAsset: city.backgroundAsset(portrait: true),
+            imageAsset: city.sceneAsset,
             onTap: () => Navigator.pushNamed(context, AppRoutes.tableRoom,
                 arguments: city));
       },

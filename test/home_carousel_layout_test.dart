@@ -27,21 +27,21 @@ void main() {
     expect(find.text('GUEST PLAY'), findsNothing);
     expect(find.byIcon(Icons.menu), findsNothing);
     expect(find.byIcon(Icons.workspace_premium), findsNothing);
-    expect(find.text('42 players online'), findsOneWidget);
+    expect(find.textContaining('players online'), findsNothing);
     expect(find.text('PLAY WITH FRIENDS'), findsNothing);
-    expect(find.byIcon(Icons.groups), findsOneWidget);
+    expect(find.text('MULTIPLAYER'), findsOneWidget);
     expect(find.byIcon(Icons.storefront), findsNothing);
     expect(find.byIcon(Icons.emoji_events), findsNothing);
-    expect(tester.getSize(find.byKey(const ValueKey('city-pages'))).width, 844);
+    expect(tester.getSize(find.byKey(const ValueKey('city-pages'))).width, 633);
     expect(find.text('LAHORE'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.byIcon(Icons.groups));
+    await tester.tap(find.text('MULTIPLAYER'));
     await tester.pumpAndSettle();
     expect(
         find.text(
             'Sign up to create or join custom rooms, add friends, and send friend requests.'),
         findsOneWidget);
-    expect(find.text('Rs 0'), findsOneWidget);
+    expect(find.textContaining('Rs '), findsNothing);
     expect(find.text('200'), findsOneWidget);
     await tester.tap(find.text('SIGN UP'));
     await tester.pumpAndSettle();
@@ -89,10 +89,8 @@ void main() {
         find.byKey(const ValueKey('city-pages')),
         find.text('LAHORE'),
         find.byType(CircleAvatar),
-        find.byIcon(Icons.groups),
+        find.byIcon(Icons.task_alt),
         find.byIcon(Icons.settings),
-        find.text('42 players online'),
-        find.text('Rs 0'),
       ];
       final positions = elements.map((finder) {
         final rect = tester.getRect(finder);

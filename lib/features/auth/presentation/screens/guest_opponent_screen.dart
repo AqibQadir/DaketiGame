@@ -17,8 +17,12 @@ class GuestOpponentScreen extends ConsumerStatefulWidget {
     super.key,
     required this.playerName,
     this.tableSelection,
+    this.multiplayerStake,
+    this.multiplayerTitle,
   });
 
+  final int? multiplayerStake;
+  final String? multiplayerTitle;
   final String playerName;
   final TableMatchSelection? tableSelection;
 
@@ -32,6 +36,10 @@ class _GuestOpponentScreenState extends ConsumerState<GuestOpponentScreen> {
   String difficulty = 'master';
 
   Future<void> startGame() async {
+    if (widget.multiplayerStake != null) {
+      Navigator.pop(context, opponents);
+      return;
+    }
     final success =
         await ref.read(gameControllerProvider.notifier).createSoloGame(
               playerName: widget.playerName,
@@ -63,7 +71,7 @@ class _GuestOpponentScreenState extends ConsumerState<GuestOpponentScreen> {
       body: GameBackground(
         child: SizedBox.expand(
           child: FittedBox(
-            fit: BoxFit.cover,
+            fit: BoxFit.contain,
             alignment: Alignment.center,
             child: SizedBox(
               width: 844,
@@ -80,15 +88,17 @@ class _GuestOpponentScreenState extends ConsumerState<GuestOpponentScreen> {
                 Center(
                   child: GlassPanel(
                     width: 470,
-                    height: 285,
+                    height: 330,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 38,
                       vertical: 20,
                     ),
                     child: Column(children: [
-                      const Text(
-                        'CHOOSE YOUR OPPONENTS',
-                        style: TextStyle(
+                      Text(
+                        widget.multiplayerStake != null
+                            ? 'CHOOSE YOUR PLAYERS'
+                            : 'CHOOSE YOUR OPPONENTS',
+                        style: const TextStyle(
                           fontFamily: 'Dirty Brush',
                           fontSize: 24,
                         ),
@@ -103,7 +113,9 @@ class _GuestOpponentScreenState extends ConsumerState<GuestOpponentScreen> {
                       ),
                       const SizedBox(height: 5),
                       Text(
-                        'You will play against $opponents AI opponents.',
+                        widget.multiplayerStake != null
+                            ? '${widget.multiplayerStake} coins per player • $opponents players'
+                            : 'You will play against $opponents AI opponents.',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: AppColors.orange,
@@ -115,11 +127,19 @@ class _GuestOpponentScreenState extends ConsumerState<GuestOpponentScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: List.generate(
-                            widget.tableSelection == null ? 3 : 2, (index) {
-                          final isCustom =
-                              widget.tableSelection == null && index == 0;
-                          final count =
-                              index + (widget.tableSelection == null ? 1 : 2);
+                            widget.multiplayerStake != null ||
+                                    widget.tableSelection == null
+                                ? 3
+                                : 2, (index) {
+                          final isCustom = widget.multiplayerStake == null &&
+                              widget.tableSelection == null &&
+                              index == 0;
+                          final count = index +
+                              (widget.multiplayerStake != null
+                                  ? 2
+                                  : widget.tableSelection == null
+                                      ? 1
+                                      : 2);
                           final selected = !isCustom && opponents == count;
                           return Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -166,7 +186,11 @@ class _GuestOpponentScreenState extends ConsumerState<GuestOpponentScreen> {
                                     ),
                                     const SizedBox(height: 3),
                                     Text(
-                                      isCustom ? 'CUSTOM' : '$count OPPONENTS',
+                                      isCustom
+                                          ? 'CUSTOM'
+                                          : widget.multiplayerStake != null
+                                              ? '$count PLAYERS'
+                                              : '$count OPPONENTS',
                                       style: const TextStyle(
                                         fontSize: 8,
                                         fontWeight: FontWeight.w800,
@@ -180,7 +204,12 @@ class _GuestOpponentScreenState extends ConsumerState<GuestOpponentScreen> {
                         }),
                       ),
                       const SizedBox(height: 12),
-                      if (widget.tableSelection != null)
+                      if (widget.multiplayerStake != null)
+                        Text('${widget.multiplayerTitle} • COIN MULTIPLAYER',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                color: Colors.white60, fontSize: 10))
+                      else if (widget.tableSelection != null)
                         Text(
                           '${widget.tableSelection!.room.title} • FREE AI PRACTICE • NO COIN STAKES',
                           style: const TextStyle(

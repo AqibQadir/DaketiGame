@@ -43,6 +43,8 @@ flutter:
     - assets/audio/game/
     - assets/images/
     - assets/images/stickers/
+    - assets/images/cities/scenes/
+    - assets/images/cities/card_backs/
     - assets/images/cities/
     - assets/images/cities/plates/
     - assets/images/tables/lobbies/

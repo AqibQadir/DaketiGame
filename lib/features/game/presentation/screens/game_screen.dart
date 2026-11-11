@@ -1,3 +1,5 @@
+import '../../../../core/widgets/city_card_back.dart';
+import '../../../../core/widgets/game_alert_dialog.dart';
 import '../widgets/match_player_identity.dart';
 import '../../../tables/domain/table_match_selection.dart';
 import '../../../tables/domain/table_room.dart';
@@ -599,103 +601,108 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         .where((action) => action.cardId == selectedCardId)
         .toList(growable: false);
     final tableSelection = ModalRoute.of(context)?.settings.arguments;
-    final city =
-        tableSelection is TableMatchSelection ? tableSelection.room : null;
+    final city = tableSelection is TableMatchSelection
+        ? tableSelection.room
+        : TableRoomDetails.forCity(game?.city);
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (city != null)
-            Image.asset(
-              city.imageAsset,
-              fit: BoxFit.cover,
-              filterQuality: FilterQuality.high,
-            )
-          else
-            const LoopingVideoBackground(
-              videoAsset: AppAssets.gameTableVideo,
-              posterAsset: AppAssets.gameTableVideoPoster,
-            ),
-          const ColoredBox(color: Color(0x18000000)),
-          Positioned.fill(
-            child: GameViewport(
-              child: game == null
-                  ? const Center(child: CircularProgressIndicator())
-                  : _Board(
-                      playedCardOrigin: playedCardOrigin,
-                      session: session,
-                      game: game,
-                      player: player,
-                      selected: selectedCardId,
-                      actions: actions,
-                      submitting: isSubmitting ||
-                          liveSession.isLoading ||
-                          stealAnimation != null ||
-                          drawAnimation != null ||
-                          presentationTimer != null,
-                      reactions: reactions,
-                      reactionsOpen: reactionsOpen,
-                      onToggleReactions: () =>
-                          setState(() => reactionsOpen = !reactionsOpen),
-                      onCloseReactions: () =>
-                          setState(() => reactionsOpen = false),
-                      reactionsEnabled: !sendingReaction,
-                      onCard: selectCard,
-                      onAction: perform,
-                      onReaction: sendReaction,
-                      onViewCapturedCards: showCapturedCards,
-                      onTurnTimeout: handleTurnTimeout,
-                      openingDealPhase: openingDealPhase,
-                      onHandsDealt: () {
-                        if (mounted) setState(() => openingDealPhase = 1);
-                      },
-                      onTableDealt: () {
-                        if (!mounted || openingDealPhase == 2) return;
-                        setState(() => openingDealPhase = 2);
-                        final untilStart = (session.game?.turnStartTime ?? 0) -
-                            DateTime.now().millisecondsSinceEpoch;
-                        openingActionsTimer?.cancel();
-                        openingActionsTimer = Timer(
-                            Duration(
-                                milliseconds:
-                                    untilStart > 0 ? untilStart + 1 : 0), () {
-                          if (mounted) {
-                            ref
-                                .read(gameControllerProvider.notifier)
-                                .loadAvailableActions();
-                          }
-                        });
-                        if (session.isCurrentPlayersTurn) {
-                          GameSoundService.nextPlayerMove();
-                        }
-                      },
-                      stealAnimation: stealAnimation,
-                      onStealAnimationComplete: () {
-                        if (!mounted) return;
-                        setState(() {
-                          stealAnimation = null;
-                          if (presentationTimer == null) _presentNext();
-                        });
-                      },
-                      drawAnimation: drawAnimation,
-                      onDrawAnimationComplete: () {
-                        if (mounted) setState(() => drawAnimation = null);
-                      },
-                      onExit: leaveMatch,
-                    ),
-            ),
-          ),
-          if (noticeMessage != null)
-            Positioned(
-              top: 12,
-              right: 78,
-              child: IgnorePointer(
-                child: _CompactNotice(noticeMessage!),
+      body: CityCardBack(
+          asset: city?.cardBackAsset ?? AppAssets.cardBack,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (city != null)
+                Image.asset(
+                  city.imageAsset,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.high,
+                )
+              else
+                const LoopingVideoBackground(
+                  videoAsset: AppAssets.gameTableVideo,
+                  posterAsset: AppAssets.gameTableVideoPoster,
+                ),
+              const ColoredBox(color: Color(0x18000000)),
+              Positioned.fill(
+                child: GameViewport(
+                  child: game == null
+                      ? const Center(child: CircularProgressIndicator())
+                      : _Board(
+                          playedCardOrigin: playedCardOrigin,
+                          session: session,
+                          game: game,
+                          player: player,
+                          selected: selectedCardId,
+                          actions: actions,
+                          submitting: isSubmitting ||
+                              liveSession.isLoading ||
+                              stealAnimation != null ||
+                              drawAnimation != null ||
+                              presentationTimer != null,
+                          reactions: reactions,
+                          reactionsOpen: reactionsOpen,
+                          onToggleReactions: () =>
+                              setState(() => reactionsOpen = !reactionsOpen),
+                          onCloseReactions: () =>
+                              setState(() => reactionsOpen = false),
+                          reactionsEnabled: !sendingReaction,
+                          onCard: selectCard,
+                          onAction: perform,
+                          onReaction: sendReaction,
+                          onViewCapturedCards: showCapturedCards,
+                          onTurnTimeout: handleTurnTimeout,
+                          openingDealPhase: openingDealPhase,
+                          onHandsDealt: () {
+                            if (mounted) setState(() => openingDealPhase = 1);
+                          },
+                          onTableDealt: () {
+                            if (!mounted || openingDealPhase == 2) return;
+                            setState(() => openingDealPhase = 2);
+                            final untilStart =
+                                (session.game?.turnStartTime ?? 0) -
+                                    DateTime.now().millisecondsSinceEpoch;
+                            openingActionsTimer?.cancel();
+                            openingActionsTimer = Timer(
+                                Duration(
+                                    milliseconds: untilStart > 0
+                                        ? untilStart + 1
+                                        : 0), () {
+                              if (mounted) {
+                                ref
+                                    .read(gameControllerProvider.notifier)
+                                    .loadAvailableActions();
+                              }
+                            });
+                            if (session.isCurrentPlayersTurn) {
+                              GameSoundService.nextPlayerMove();
+                            }
+                          },
+                          stealAnimation: stealAnimation,
+                          onStealAnimationComplete: () {
+                            if (!mounted) return;
+                            setState(() {
+                              stealAnimation = null;
+                              if (presentationTimer == null) _presentNext();
+                            });
+                          },
+                          drawAnimation: drawAnimation,
+                          onDrawAnimationComplete: () {
+                            if (mounted) setState(() => drawAnimation = null);
+                          },
+                          onExit: leaveMatch,
+                        ),
+                ),
               ),
-            ),
-        ],
-      ),
+              if (noticeMessage != null)
+                Positioned(
+                  top: 12,
+                  right: 78,
+                  child: IgnorePointer(
+                    child: _CompactNotice(noticeMessage!),
+                  ),
+                ),
+            ],
+          )),
     );
   }
 }
@@ -995,8 +1002,9 @@ class _Board extends StatelessWidget {
             } else if (action == 'opening' && game.opening != null) {
               showDialog<void>(
                   context: context,
-                  builder: (context) => AlertDialog(
+                  builder: (context) => GameAlertDialog(
                           title: const Text('Opening cards'),
+                          maxWidth: 640,
                           content: SizedBox(
                               width: 580,
                               child: OpeningCardsHistory(
@@ -2470,7 +2478,7 @@ class _Card extends StatelessWidget {
             ? ClipRRect(
                 borderRadius: BorderRadius.circular(3),
                 child: Image.asset(
-                  AppAssets.cardBack,
+                  CityCardBack.of(context),
                   width: displayWidth,
                   height: displayHeight,
                   fit: BoxFit.fill,

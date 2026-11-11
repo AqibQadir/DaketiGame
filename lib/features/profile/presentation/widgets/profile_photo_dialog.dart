@@ -1,3 +1,4 @@
+import '../../../../core/widgets/game_alert_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/player_photo.dart';
@@ -94,7 +95,7 @@ class _ProfilePhotoDialogState extends ConsumerState<ProfilePhotoDialog> {
     final active = auth.token == token && auth.isAuthenticated;
     return PopScope(
         canPop: !busy,
-        child: AlertDialog(
+        child: GameAlertDialog(
           title: const Text('Profile photo'),
           content: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [

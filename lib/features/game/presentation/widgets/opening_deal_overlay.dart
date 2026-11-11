@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/constants/app_assets.dart';
+import '../../../../core/widgets/city_card_back.dart';
 
 class OpeningDealOverlay extends StatefulWidget {
   const OpeningDealOverlay({
@@ -147,7 +147,7 @@ class _DealCard extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(3),
           child: Image.asset(
-            AppAssets.cardBack,
+            CityCardBack.of(context),
             fit: BoxFit.fill,
             filterQuality: FilterQuality.high,
           ),

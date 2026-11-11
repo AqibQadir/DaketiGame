@@ -39,8 +39,7 @@ class RoomCityPicker extends StatelessWidget {
                     child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),
                         child: Stack(fit: StackFit.expand, children: [
-                          Image.asset(city.backgroundAsset(portrait: true),
-                              fit: BoxFit.cover),
+                          Image.asset(city.sceneAsset, fit: BoxFit.cover),
                           const DecoratedBox(
                               decoration: BoxDecoration(
                                   gradient: LinearGradient(

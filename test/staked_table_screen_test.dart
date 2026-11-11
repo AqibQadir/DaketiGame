@@ -1,3 +1,6 @@
+import 'package:daketi_phase1_modular/core/routes/app_router.dart';
+import 'package:daketi_phase1_modular/features/auth/presentation/screens/guest_opponent_screen.dart';
+import 'package:daketi_phase1_modular/features/tables/domain/table_match_selection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +23,18 @@ class TableController extends GameController {
             restClient: GameRestClient(baseUrl: 'http://localhost'),
             socketService: GameSocketService(serverUrl: 'http://localhost'));
   String? city, stage;
-  int? capacity;
+  int? capacity, aiCount;
+  String? difficulty;
+  @override
+  Future<bool> createSoloGame(
+      {required String playerName,
+      int aiCount = 1,
+      String difficulty = 'master'}) async {
+    this.aiCount = aiCount;
+    this.difficulty = difficulty;
+    return false;
+  }
+
   @override
   Future<bool> createMultiplayerRoom(
       {required String playerName,
@@ -35,6 +49,61 @@ class TableController extends GameController {
 }
 
 void main() {
+  for (final size in [const Size(844, 390), const Size(568, 320)]) {
+    testWidgets(
+        'signed-in player opens selected AI stage at $size with shared progression and no coin requirement',
+        (tester) async {
+      await tester.binding.setSurfaceSize(size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final controller = TableController();
+      var progressReads = 0;
+      await tester.pumpWidget(ProviderScope(
+          overrides: [
+            gameControllerProvider.overrideWith((ref) => controller),
+            authControllerProvider.overrideWith((ref) => FakeAuth(AuthState(
+                token: 'jwt',
+                isRestoring: false,
+                user: AuthUser.fromJson(
+                    {'id': '1', 'name': 'Ali', 'coins': 0})))),
+            cityProgressionProvider.overrideWith((ref) async {
+              progressReads++;
+              return progressionFixture(available: 0);
+            }),
+          ],
+          child: const MaterialApp(
+              home: TableRoomScreen(room: TableRoom.oldLahore),
+              onGenerateRoute: AppRouter.onGenerateRoute)));
+      await tester.pumpAndSettle();
+      final carousel = tester
+          .widget<PageView>(find.byKey(const ValueKey('table-tier-pages')));
+      carousel.controller!.jumpToPage(TableTier.gold.index);
+      await tester.pumpAndSettle();
+      final card =
+          find.byWidgetPredicate((w) => w is TableCard && w.title == 'MEHFIL');
+      expect(tester.widget<TableCard>(card).locked, isFalse);
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      final setup =
+          tester.widget<GuestOpponentScreen>(find.byType(GuestOpponentScreen));
+      expect(setup.tableSelection?.tier, TableTier.gold);
+      expect(setup.tableSelection?.room, TableRoom.oldLahore);
+      expect(setup.playerName, 'Ali');
+      expect(find.textContaining('NO COIN STAKES'), findsOneWidget);
+      expect(find.textContaining('You will play against 2 AI opponents.'),
+          findsOneWidget);
+      expect(find.text('3 players'), findsNothing);
+      await tester.tap(find.text('3 OPPONENTS'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('PLAY'));
+      await tester.pumpAndSettle();
+      expect(controller.aiCount, 3);
+      expect(controller.difficulty, 'master');
+      expect(controller.capacity, isNull);
+      expect(progressReads, 1);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
   for (final available in [100, 800]) {
     testWidgets(
         'stage affordability uses available=$available rather than total=1000',
@@ -53,6 +122,18 @@ void main() {
           ],
           child: const MaterialApp(
               home: TableRoomScreen(room: TableRoom.oldLahore))));
+      await tester.pumpAndSettle();
+      final practiceGold = tester
+          .widgetList<TableCard>(find.byType(TableCard))
+          .firstWhere((c) => c.title == 'MEHFIL');
+      final practicePlatinum = tester
+          .widgetList<TableCard>(find.byType(TableCard))
+          .firstWhere((c) => c.title == 'NAWABI');
+      expect(practiceGold.locked, isFalse);
+      expect(practiceGold.disabled, isFalse);
+      expect(practicePlatinum.locked, isTrue);
+      expect(practicePlatinum.subtitle, contains('13 more coin games'));
+      await tester.tap(find.byTooltip('Play for coins'));
       await tester.pumpAndSettle();
       final gold = tester
           .widgetList<TableCard>(find.byType(TableCard))
@@ -93,12 +174,17 @@ void main() {
                   const Scaffold(body: Text('Waiting for humans')),
             })));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Play for coins'));
+    await tester.pumpAndSettle();
     await tester.tap(
         find.byWidgetPredicate((w) => w is TableCard && w.title == 'ADDA'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(controller.capacity, isNull);
-    await tester.tap(find.text('3 players'));
+    await tester.tap(find.text('3 PLAYERS'));
+    await tester.pumpAndSettle();
+    expect(controller.capacity, isNull);
+    await tester.tap(find.text('PLAY'));
     await tester.pumpAndSettle();
     expect(controller.city, 'lahore');
     expect(controller.stage, 'silver');

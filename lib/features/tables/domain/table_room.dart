@@ -31,6 +31,17 @@ extension TableRoomDetails on TableRoom {
         TableRoom.hyderabad => 'SAEEN, PATTA CHALO!',
       };
   bool get locked => false;
+  String get sceneAsset => 'assets/images/cities/scenes/$artwork.jpg';
+  String get stageSceneAsset =>
+      'assets/images/cities/scenes/${artwork}_stage.jpg';
+  String get cardBackAsset => 'assets/images/cities/card_backs/$artwork.png';
+  static TableRoom? forCity(String? city) {
+    for (final room in TableRoom.values) {
+      if (room.artwork == city?.toLowerCase()) return room;
+    }
+    return null;
+  }
+
   String get imageAsset => 'assets/images/cities/${artwork}_table.png';
   String backgroundAsset({required bool portrait, bool dark = false}) =>
       'assets/images/cities/${artwork}_${portrait ? (dark ? "portrait_dark" : "portrait") : "landscape"}.png';

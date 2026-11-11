@@ -1,3 +1,4 @@
+import '../../../../core/widgets/game_alert_dialog.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -175,7 +176,7 @@ class _RunnerTestScreenState extends ConsumerState<RunnerTestScreen>
       setState(() => _paused = true);
       final leave = await showDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
+          builder: (context) => GameAlertDialog(
                   title: const Text('Leave this run?'),
                   content: const Text(
                       'This run will end without a reward. An unfinished server run can be abandoned when you return.'),

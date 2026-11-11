@@ -1,3 +1,4 @@
+import '../../../../core/widgets/game_alert_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/game_alert.dart';
@@ -20,7 +21,9 @@ Future<void> showPlayerActions(
     final relationship = PlayerRelationship.fromJson(data);
     final action = await showDialog<String>(
         context: context,
-        builder: (context) => SimpleDialog(title: Text(player.name), children: [
+        builder: (context) => GameAlertDialog(
+            title: Text(player.name),
+            content: Column(mainAxisSize: MainAxisSize.min, children: [
               if (relationship.status == 'none')
                 SimpleDialogOption(
                     onPressed: () => Navigator.pop(context, 'add'),
@@ -45,7 +48,7 @@ Future<void> showPlayerActions(
               SimpleDialogOption(
                   onPressed: () => Navigator.pop(context, 'report'),
                   child: const Text('Report player')),
-            ]));
+            ])));
     if (!context.mounted || ref.read(authControllerProvider).token != token) {
       return;
     }
@@ -103,7 +106,7 @@ Future<void> showPlayerActions(
 Future<bool> _confirm(BuildContext context, String message) async =>
     await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => GameAlertDialog(
                 title: const Text('Confirm'),
                 content: Text(message),
                 actions: [
@@ -135,7 +138,7 @@ Future<void> _report(BuildContext context, WidgetRef ref, SocialPlayer player,
     final selected = await showDialog<Map<String, String>>(
         context: context,
         builder: (context) => StatefulBuilder(
-            builder: (context, setState) => AlertDialog(
+            builder: (context, setState) => GameAlertDialog(
                     title: Text('Report ${player.name}'),
                     content: SingleChildScrollView(
                         child: SizedBox(
