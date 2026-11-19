@@ -1,3 +1,4 @@
+import '../../auth/domain/player_level.dart';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -10,8 +11,10 @@ class LeaderboardEntry {
       {required this.name,
       required this.gamesPlayed,
       required this.gamesWon,
-      required this.totalScore});
+      required this.totalScore,
+      this.level});
   final String name;
+  final PlayerLevel? level;
   final int gamesPlayed;
   final int gamesWon;
   final int totalScore;
@@ -47,6 +50,10 @@ class LeaderboardClient {
         .whereType<Map>()
         .map((item) => LeaderboardEntry(
               name: item['name']?.toString() ?? 'Player',
+              level: item['level'] is Map
+                  ? PlayerLevel.fromJson(
+                      (item['level'] as Map).cast<String, dynamic>())
+                  : null,
               gamesPlayed: (item['games_played'] as num?)?.toInt() ?? 0,
               gamesWon: (item['games_won'] as num?)?.toInt() ?? 0,
               totalScore: (item['total_score'] as num?)?.toInt() ?? 0,

@@ -64,9 +64,7 @@ class _AccountRequiredScreenState extends State<AccountRequiredScreen> {
               text: 'Sign up',
               onTap: () => Navigator.pushNamed(context, AppRoutes.signup)),
           const SizedBox(height: 10),
-          GameButton(
-              text: 'Back',
-              onTap: () => Navigator.maybePop(context)),
+          GameButton(text: 'Back', onTap: () => Navigator.maybePop(context)),
         ])),
       ));
 }

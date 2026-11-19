@@ -38,6 +38,21 @@ class AppTheme {
         size: iconSize,
         color: AppColors.cream,
       ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF211810),
+        contentTextStyle: const TextStyle(
+          color: AppColors.cream,
+          fontSize: bodyFontSize,
+          fontWeight: FontWeight.w600,
+        ),
+        actionTextColor: AppColors.orange,
+        disabledActionTextColor: Colors.white54,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: Color(0xFF8B5A2B)),
+        ),
+      ),
       dialogTheme: const DialogThemeData(
         backgroundColor: Color(0xF2181411),
         titleTextStyle: TextStyle(

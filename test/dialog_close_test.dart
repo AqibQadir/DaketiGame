@@ -66,6 +66,8 @@ void main() {
           child: const MaterialApp(
               home: TableRoomScreen(room: TableRoom.oldLahore))));
       await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Play for coins'));
+      await tester.pumpAndSettle();
       final pages = tester
           .widget<PageView>(find.byKey(const ValueKey('table-tier-pages')));
       pages.controller!.jumpToPage(2);
@@ -76,7 +78,14 @@ void main() {
       await tester.tap(locked);
       await tester.pumpAndSettle();
       expect(find.text('STAGE LOCKED'), findsOneWidget);
-      expect(find.text('13 games remaining'), findsOneWidget);
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  TableRoom.oldLahore.stageSceneAsset),
+          findsWidgets);
+      expect(find.text('13 games left to unlock'), findsOneWidget);
       expect(find.text('500 coins'), findsOneWidget);
       final dialog = find.byType(GameStyledDialog);
       final surface =

@@ -1,3 +1,4 @@
+import '../../../../core/widgets/city_name_banner.dart';
 import '../../../../core/widgets/game_navigation_footer.dart';
 import 'package:flutter/material.dart';
 
@@ -36,24 +37,10 @@ class TablePageShell extends StatelessWidget {
                   Positioned(
                     left: 26,
                     top: 24,
-                    child: titlePlateAsset != null
-                        ? Image.asset(
-                            titlePlateAsset!,
-                            width: 140,
-                            height: 48,
-                            fit: BoxFit.contain,
-                            semanticLabel: title,
-                          )
-                        : Row(children: [
-                            Text(
-                              title,
-                              style: const TextStyle(
-                                fontFamily: 'Dirty Brush',
-                                fontSize: 18,
-                                height: 1,
-                              ),
-                            ),
-                          ]),
+                    child: SizedBox(
+                        width: 140,
+                        height: 60,
+                        child: CityNameBanner(name: title)),
                   ),
                   Positioned(
                       right: 18,

@@ -1,3 +1,5 @@
+import 'player_level.dart';
+
 class AuthUser {
   const AuthUser({
     required this.id,
@@ -51,6 +53,7 @@ class AuthStats {
     this.totalScore = 0,
     this.cardScore = 0,
     this.bonusPoints = 0,
+    this.level,
   });
 
   final int gamesPlayed;
@@ -58,6 +61,7 @@ class AuthStats {
   final int totalScore;
   final int cardScore;
   final int bonusPoints;
+  final PlayerLevel? level;
 
   factory AuthStats.fromJson(Map<String, dynamic> json) => AuthStats(
         gamesPlayed: (json['games_played'] as num?)?.toInt() ?? 0,
@@ -65,6 +69,10 @@ class AuthStats {
         totalScore: (json['total_score'] as num?)?.toInt() ?? 0,
         cardScore: (json['card_score'] as num?)?.toInt() ?? 0,
         bonusPoints: (json['bonus_points'] as num?)?.toInt() ?? 0,
+        level: json['level'] is Map
+            ? PlayerLevel.fromJson(
+                (json['level'] as Map).cast<String, dynamic>())
+            : null,
       );
 }
 

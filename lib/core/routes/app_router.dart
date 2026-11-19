@@ -79,6 +79,11 @@ class AppRouter {
           : GamePopupRoute<dynamic>(
               settings: settings,
               child: child,
+              backgroundAsset: settings.name == AppRoutes.guestOpponents &&
+                      settings.arguments is TableMatchArguments
+                  ? (settings.arguments! as TableMatchArguments)
+                      .selection.room.stageSceneAsset
+                  : null,
               videoBackground: settings.name == AppRoutes.guestOpponents);
     }
 

@@ -34,7 +34,8 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 1550));
     expect(find.text('DAKETI!'), findsOneWidget);
-    final assets = (await AssetManifest.loadFromAssetBundle(rootBundle)).listAssets();
+    final assets =
+        (await AssetManifest.loadFromAssetBundle(rootBundle)).listAssets();
     for (final image in tester.widgetList<Image>(find.byType(Image))) {
       if (image.image case final AssetImage asset) {
         expect(assets, contains(asset.assetName));

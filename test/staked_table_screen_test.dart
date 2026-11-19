@@ -26,10 +26,13 @@ class TableController extends GameController {
   int? capacity, aiCount;
   String? difficulty;
   @override
-  Future<bool> createSoloGame(
-      {required String playerName,
-      int aiCount = 1,
-      String difficulty = 'master'}) async {
+  Future<bool> createSoloGame({
+    required String playerName,
+    int aiCount = 1,
+    String difficulty = 'master',
+    String? city,
+    String? stage,
+  }) async {
     this.aiCount = aiCount;
     this.difficulty = difficulty;
     return false;
@@ -92,12 +95,13 @@ void main() {
       expect(find.textContaining('You will play against 2 AI opponents.'),
           findsOneWidget);
       expect(find.text('3 players'), findsNothing);
-      await tester.tap(find.text('3 OPPONENTS'));
+      expect(find.text('3 OPPONENTS'), findsNothing);
+      expect(find.text('YOU + 2 AI PLAYERS'), findsOneWidget);
       await tester.pumpAndSettle();
       await tester.tap(find.text('PLAY'));
       await tester.pumpAndSettle();
-      expect(controller.aiCount, 3);
-      expect(controller.difficulty, 'master');
+      expect(controller.aiCount, 2);
+      expect(controller.difficulty, 'beginner');
       expect(controller.capacity, isNull);
       expect(progressReads, 1);
       expect(tester.takeException(), isNull);
@@ -131,8 +135,8 @@ void main() {
           .firstWhere((c) => c.title == 'NAWABI');
       expect(practiceGold.locked, isFalse);
       expect(practiceGold.disabled, isFalse);
-      expect(practicePlatinum.locked, isTrue);
-      expect(practicePlatinum.subtitle, contains('13 more coin games'));
+      expect(practicePlatinum.locked, isFalse);
+      expect(practicePlatinum.subtitle, contains('13 games to unlock coin table'));
       await tester.tap(find.byTooltip('Play for coins'));
       await tester.pumpAndSettle();
       final gold = tester
@@ -145,7 +149,7 @@ void main() {
           .widgetList<TableCard>(find.byType(TableCard))
           .firstWhere((c) => c.title == 'NAWABI');
       expect(platinum.locked, true);
-      expect(platinum.subtitle, contains('13 more games'));
+      expect(platinum.subtitle, contains('13 games left to unlock'));
       expect(find.byTooltip('Practice against AI'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

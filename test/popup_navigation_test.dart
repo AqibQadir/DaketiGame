@@ -66,7 +66,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TableRoomScreen), findsOneWidget);
     expect(find.text('ADDA'), findsOneWidget);
-    expect(find.byTooltip('Practice against AI'), findsOneWidget);
+    expect(find.byTooltip('Play for coins'), findsOneWidget);
+    expect(find.byTooltip('Daily missions'), findsOneWidget);
     expect(find.text('PLAY AS GUEST'), findsNothing);
     expect(container.read(guestNameProvider), 'Guest tester');
     expect(tester.takeException(), isNull);

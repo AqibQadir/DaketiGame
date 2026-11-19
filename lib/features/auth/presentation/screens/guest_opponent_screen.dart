@@ -43,7 +43,9 @@ class _GuestOpponentScreenState extends ConsumerState<GuestOpponentScreen> {
     final success =
         await ref.read(gameControllerProvider.notifier).createSoloGame(
               playerName: widget.playerName,
-              aiCount: opponents,
+              aiCount: 2,
+              city: widget.tableSelection?.room.artwork,
+              stage: widget.tableSelection?.tier.name,
               difficulty: widget.tableSelection?.difficulty ?? difficulty,
             );
     if (!mounted) return;
@@ -97,7 +99,7 @@ class _GuestOpponentScreenState extends ConsumerState<GuestOpponentScreen> {
                       Text(
                         widget.multiplayerStake != null
                             ? 'CHOOSE YOUR PLAYERS'
-                            : 'CHOOSE YOUR OPPONENTS',
+                            : 'PLAY AGAINST AI',
                         style: const TextStyle(
                           fontFamily: 'Dirty Brush',
                           fontSize: 24,
@@ -124,85 +126,95 @@ class _GuestOpponentScreenState extends ConsumerState<GuestOpponentScreen> {
                         ),
                       ),
                       const Spacer(),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(
-                            widget.multiplayerStake != null ||
-                                    widget.tableSelection == null
-                                ? 3
-                                : 2, (index) {
-                          final isCustom = widget.multiplayerStake == null &&
-                              widget.tableSelection == null &&
-                              index == 0;
-                          final count = index +
-                              (widget.multiplayerStake != null
-                                  ? 2
-                                  : widget.tableSelection == null
-                                      ? 1
-                                      : 2);
-                          final selected = !isCustom && opponents == count;
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: InkWell(
-                              onTap: () {
-                                if (isCustom) {
-                                  Navigator.pushNamed(
-                                    context,
-                                    AppRoutes.multiplayer,
-                                    arguments: widget.playerName,
-                                  );
-                                  return;
-                                }
-                                setState(() => opponents = count);
-                              },
-                              borderRadius: BorderRadius.circular(12),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 160),
-                                width: 100,
-                                height: 72,
-                                decoration: BoxDecoration(
-                                  color: selected
-                                      ? const Color(0xAA5A361E)
-                                      : const Color(0xA31A1714),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
+                      if (widget.multiplayerStake == null)
+                        const Column(children: [
+                          Icon(Icons.groups, color: AppColors.orange, size: 38),
+                          SizedBox(height: 8),
+                          Text('YOU + 2 AI PLAYERS',
+                              style: TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.bold)),
+                        ])
+                      else
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: List.generate(
+                              widget.multiplayerStake != null ||
+                                      widget.tableSelection == null
+                                  ? 3
+                                  : 2, (index) {
+                            final isCustom = widget.multiplayerStake == null &&
+                                widget.tableSelection == null &&
+                                index == 0;
+                            final count = index +
+                                (widget.multiplayerStake != null
+                                    ? 2
+                                    : widget.tableSelection == null
+                                        ? 1
+                                        : 2);
+                            final selected = !isCustom && opponents == count;
+                            return Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
+                              child: InkWell(
+                                onTap: () {
+                                  if (isCustom) {
+                                    Navigator.pushNamed(
+                                      context,
+                                      AppRoutes.multiplayer,
+                                      arguments: widget.playerName,
+                                    );
+                                    return;
+                                  }
+                                  setState(() => opponents = count);
+                                },
+                                borderRadius: BorderRadius.circular(12),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 160),
+                                  width: 100,
+                                  height: 72,
+                                  decoration: BoxDecoration(
                                     color: selected
-                                        ? AppColors.orange
-                                        : AppColors.panelBorder,
-                                    width: selected ? 2 : 1,
-                                  ),
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      isCustom
-                                          ? Icons.group_add_rounded
-                                          : Icons.groups,
+                                        ? const Color(0xAA5A361E)
+                                        : const Color(0xA31A1714),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
                                       color: selected
                                           ? AppColors.orange
-                                          : AppColors.cream,
-                                      size: 28,
+                                          : AppColors.panelBorder,
+                                      width: selected ? 2 : 1,
                                     ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      isCustom
-                                          ? 'CUSTOM'
-                                          : widget.multiplayerStake != null
-                                              ? '$count PLAYERS'
-                                              : '$count OPPONENTS',
-                                      style: const TextStyle(
-                                        fontSize: 8,
-                                        fontWeight: FontWeight.w800,
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        isCustom
+                                            ? Icons.group_add_rounded
+                                            : Icons.groups,
+                                        color: selected
+                                            ? AppColors.orange
+                                            : AppColors.cream,
+                                        size: 28,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        isCustom
+                                            ? 'CUSTOM'
+                                            : widget.multiplayerStake != null
+                                                ? '$count PLAYERS'
+                                                : '$count OPPONENTS',
+                                        style: const TextStyle(
+                                          fontSize: 8,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                          );
-                        }),
-                      ),
+                            );
+                          }),
+                        ),
                       const SizedBox(height: 12),
                       if (widget.multiplayerStake != null)
                         Text('${widget.multiplayerTitle} • COIN MULTIPLAYER',

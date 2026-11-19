@@ -6,12 +6,11 @@ class AppAssets {
 
   /// Client-supplied Chai Hotel street image used throughout the main app.
   static const String chaiHotelBackground =
-      'assets/images/chai_hotel_background.png';
+      'assets/images/main_video_2_poster.jpg';
 
-  static const String chaiHotelVideo =
-      'assets/videos/chai_hotel_background.mp4';
+  static const String chaiHotelVideo = 'assets/videos/main_video_2.mp4';
   static const String chaiHotelVideoPoster =
-      'assets/images/chai_hotel_video_poster.jpg';
+      'assets/images/main_video_2_poster.jpg';
 
   /// Client-supplied gameplay table with its rainy street environment.
   static const String gameTableVideo =
@@ -21,6 +20,9 @@ class AppAssets {
   static const String tableBackground = 'assets/images/table_bg.png';
   static const String cardBack = 'assets/images/card_back.png';
   static const String playerAvatar = 'assets/images/player_avatar.png';
+  static const String playerMale = 'assets/images/player_male.png';
+  static const String playerFemale = 'assets/images/player_female.png';
+  static const String cityNameplate = 'assets/images/player_nameplate.png';
   static const String playerHamza = 'assets/images/players/hamza.png';
   static const String playerAyesha = 'assets/images/players/ayesha.png';
   static const String playerBilal = 'assets/images/players/bilal.png';

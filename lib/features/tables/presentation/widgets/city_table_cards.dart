@@ -1,3 +1,4 @@
+import 'multiplayer_emblem.dart';
 import '../../../../core/widgets/game_alert.dart';
 import '../../../auth/presentation/widgets/account_required_screen.dart';
 import 'package:flutter/material.dart';
@@ -32,7 +33,8 @@ class CityTableCards extends ConsumerWidget {
         reward: '',
         badge: '',
         showValues: false,
-        centerIcon: Icons.groups,
+        centerGraphic: const MultiplayerEmblem(),
+        backgroundColor: const Color(0xFF9D5000),
         wholeCardClickable: true,
         onTap: () {
           final auth = ref.read(authControllerProvider);

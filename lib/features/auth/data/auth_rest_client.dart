@@ -7,9 +7,10 @@ import '../../game/data/game_api_exception.dart';
 import '../domain/auth_user.dart';
 
 class AuthResult {
-  const AuthResult({required this.token, required this.user});
+  const AuthResult({required this.token, required this.user, this.guestCoins});
 
   final String token;
+  final int? guestCoins;
   final AuthUser user;
 }
 
@@ -31,6 +32,7 @@ class AuthRestClient {
     required String email,
     required String password,
     String? referralCode,
+    String? guestId,
   }) async {
     final response = await _client
         .post(
@@ -40,6 +42,7 @@ class AuthRestClient {
             'name': name,
             'email': email,
             'password': password,
+            if (guestId != null) 'guestId': guestId,
             if (referralCode != null && referralCode.trim().isNotEmpty)
               'referralCode': referralCode.trim()
           }),
@@ -66,9 +69,12 @@ class AuthRestClient {
 
   /// Used by the launch-access, referrals and device APIs from the same guide.
   Future<Map<String, dynamic>> request(String method, String path,
-      {String? token, Map<String, dynamic>? body}) async {
+      {String? token,
+      Map<String, dynamic>? body,
+      Map<String, String>? headers}) async {
     final request = http.Request(method, Uri.parse('$baseUrl$path'));
     request.headers.addAll({
+      ...?headers,
       if (token != null) 'Authorization': 'Bearer $token',
       if (body != null) 'Content-Type': 'application/json'
     });
@@ -216,6 +222,7 @@ class AuthRestClient {
     }
     return AuthResult(
       token: token,
+      guestCoins: (data['guestCoins'] as num?)?.toInt(),
       user: AuthUser.fromJson(_map(data['user'], 'user')),
     );
   }

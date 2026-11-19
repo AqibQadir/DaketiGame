@@ -1,3 +1,6 @@
+import '../../../../core/widgets/city_name_banner.dart';
+import '../../../../core/widgets/player_photo.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../../core/widgets/city_card_back.dart';
 import '../../../../core/widgets/game_alert_dialog.dart';
 import '../widgets/match_player_identity.dart';
@@ -555,7 +558,8 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   Widget build(BuildContext context) {
     ref.listen(gameControllerProvider, (previous, next) {
       if (previous?.hasEnded != true && next.hasEnded) {
-        Navigator.pushNamed(context, AppRoutes.results);
+        Navigator.pushNamed(context, AppRoutes.results,
+            arguments: ModalRoute.of(context)?.settings.arguments);
       }
       if (previous?.recoveryFailed != true && next.recoveryFailed) {
         returnToOverviewAfterConnectionFailure();
@@ -613,7 +617,12 @@ class _GameScreenState extends ConsumerState<GameScreen> {
             children: [
               if (city != null)
                 Image.asset(
-                  city.imageAsset,
+                  city.tableAsset(
+                      advanced: tableSelection is TableMatchSelection
+                          ? const [TableTier.platinum, TableTier.diamond]
+                              .contains(tableSelection.tier)
+                          : const ['platinum', 'diamond']
+                              .contains(game?.stage)),
                   fit: BoxFit.cover,
                   filterQuality: FilterQuality.high,
                 )
@@ -883,7 +892,11 @@ class _Board extends StatelessWidget {
           .toList(growable: false);
     }
     final identities = matchPlayerIdentities(
-        game, session.playerId, session.gameId ?? game.gameId);
+        game, session.playerId, session.gameId ?? game.gameId,
+        city: switch (ModalRoute.of(context)?.settings.arguments) {
+          TableMatchSelection selection => selection.room.artwork,
+          _ => game.city,
+        });
     final topIdentity = identities[topOpponent?.id];
     final leftIdentity = identities[leftOpponent?.id];
     final rightIdentity = identities[rightOpponent?.id];
@@ -965,20 +978,7 @@ class _Board extends StatelessWidget {
           width: 120,
           height: 44,
           child: IgnorePointer(
-            child: selection.room == TableRoom.islamabad
-                ? Center(
-                    child: Text(selection.room.title,
-                        style: const TextStyle(
-                            fontFamily: 'Dirty Brush',
-                            fontSize: 20,
-                            color: _cream)),
-                  )
-                : Image.asset(
-                    'assets/images/cities/plates/${selection.room.artwork}.png',
-                    fit: BoxFit.contain,
-                    semanticLabel: selection.room.cityName,
-                    filterQuality: FilterQuality.high,
-                  ),
+            child: CityNameBanner(name: selection.room.title),
           ),
         ),
       Positioned(
@@ -1881,11 +1881,22 @@ class _MedallionState extends State<_Medallion> with WidgetsBindingObserver {
                         ],
                       ),
                       child: ClipOval(
-                        child: Image.asset(
-                          widget.avatarAsset ?? AppAssets.playerAvatar,
-                          fit: BoxFit.cover,
-                          filterQuality: FilterQuality.high,
-                        ),
+                        child: Consumer(builder: (context, ref, _) {
+                          final user = widget.isLocal
+                              ? ref.watch(
+                                  authControllerProvider.select((s) => s.user))
+                              : null;
+                          final belongsToUser = widget.isLocal &&
+                              user != null &&
+                              (widget.player?.userId == null ||
+                                  widget.player!.userId == user.id);
+                          return PlayerPhoto(
+                              url: belongsToUser ? user.imageUrl : null,
+                              fallbackAsset: widget.isLocal
+                                  ? null
+                                  : widget.avatarAsset ??
+                                      AppAssets.playerAvatar);
+                        }),
                       ),
                     ),
                   ),

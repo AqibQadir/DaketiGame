@@ -10,8 +10,10 @@ class GamePopupRoute<T> extends PopupRoute<T> {
   GamePopupRoute(
       {required this.child,
       required super.settings,
-      this.videoBackground = false});
+      this.videoBackground = false,
+      this.backgroundAsset});
   final bool videoBackground;
+  final String? backgroundAsset;
   final Widget child;
   bool get referencePanel =>
       settings.name == AppRoutes.profile || settings.name == AppRoutes.support;
@@ -96,9 +98,12 @@ class GamePopupRoute<T> extends PopupRoute<T> {
   Widget buildTransitions(BuildContext context, Animation<double> animation,
           Animation<double> secondaryAnimation, Widget child) =>
       Stack(fit: StackFit.expand, children: [
-        Image.asset(AppAssets.chaiHotelBackground, fit: BoxFit.cover),
+        Image.asset(backgroundAsset ?? AppAssets.chaiHotelBackground,
+            fit: BoxFit.cover),
         const ColoredBox(color: Color(0x66000000)),
-        if (videoBackground && !PersistentBackgroundScope.present(context))
+        if (videoBackground &&
+            backgroundAsset == null &&
+            !PersistentBackgroundScope.present(context))
           const LoopingVideoBackground(),
         FadeTransition(
           opacity: animation,

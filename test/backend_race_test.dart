@@ -31,7 +31,8 @@ class DelayedSocket extends RecoverySocket {
       {required String gameId,
       required String playerName,
       String? token,
-      String? reconnectToken}) {
+      String? reconnectToken,
+      String? guestId}) {
     if (pendingJoin != null) return pendingJoin!.future;
     return super.joinGame(
         gameId: gameId,

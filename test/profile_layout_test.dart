@@ -55,13 +55,17 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('125,000'), findsOneWidget);
-    expect(find.text('REGIONAL'), findsOneWidget);
-    expect(find.text('Worth'), findsOneWidget);
+    expect(find.text('REGIONAL'), findsNothing);
+    expect(find.text('Total Score'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.byTooltip('Profile options'));
     await tester.pumpAndSettle();
     expect(find.text('HISTORY'), findsOneWidget);
     expect(find.text('EDIT'), findsOneWidget);
+    expect(find.text('Account options'), findsOneWidget);
+    expect(find.text('Bonus Run'), findsNothing);
+    expect(find.text('Run history'), findsNothing);
+    expect(find.byIcon(Icons.add), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('EDIT').last);
     await tester.pumpAndSettle();
@@ -69,7 +73,7 @@ void main() {
     await tester.tap(find.byTooltip('Close dialog'));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('REGIONAL'), findsOneWidget);
-    expect(find.text('Worth'), findsOneWidget);
+    expect(find.text('REGIONAL'), findsNothing);
+    expect(find.text('Total Score'), findsOneWidget);
   });
 }

@@ -1,3 +1,4 @@
+import '../../data/guest_allowance.dart';
 import 'dart:async';
 import 'package:flutter/services.dart';
 
@@ -19,6 +20,7 @@ class AuthState {
     this.user,
     this.stats = const AuthStats(),
     this.history = const [],
+    this.guestCoins,
     this.error,
     this.errorStatusCode,
   });
@@ -29,6 +31,7 @@ class AuthState {
   final AuthUser? user;
   final AuthStats stats;
   final List<GameHistoryEntry> history;
+  final int? guestCoins;
   final String? error;
   final int? errorStatusCode;
 
@@ -132,11 +135,21 @@ class AuthController extends StateNotifier<AuthState> {
     required String password,
     String? referralCode,
   }) =>
-      _authenticate(() => _client.signup(
-          name: name,
-          email: email,
-          password: password,
-          referralCode: referralCode));
+      _authenticate(() async {
+        final guestId = await GuestCredentialStorage()
+            .read()
+            .catchError((Object _) => null);
+        final result = await _client.signup(
+            name: name,
+            email: email,
+            password: password,
+            referralCode: referralCode,
+            guestId: guestId);
+        if (guestId != null) {
+          await GuestCredentialStorage().clear().catchError((Object _) {});
+        }
+        return result;
+      });
 
   Future<bool> facebookLogin({String? referralCode}) => _authenticate(() async {
         final service = FacebookSignInService();
@@ -180,6 +193,7 @@ class AuthController extends StateNotifier<AuthState> {
         isRestoring: false,
         token: result.token,
         user: result.user,
+        guestCoins: result.guestCoins,
       );
       return true;
     } catch (error) {

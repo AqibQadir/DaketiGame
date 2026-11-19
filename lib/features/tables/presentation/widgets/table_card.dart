@@ -23,6 +23,8 @@ class TableCard extends StatelessWidget {
     this.purple = false,
     this.showValues = true,
     this.centerIcon,
+    this.centerGraphic,
+    this.backgroundColor,
     this.onLockedTap,
   });
   final String title, subtitle, buyIn, reward, badge;
@@ -37,6 +39,8 @@ class TableCard extends StatelessWidget {
   final bool wholeCardClickable;
   final bool showValues;
   final IconData? centerIcon;
+  final Widget? centerGraphic;
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -60,20 +64,28 @@ class TableCard extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(1),
         child: Stack(fit: StackFit.expand, children: [
-          Image.asset(
-            imageAsset ?? AppAssets.chaiHotelBackground,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) =>
-                Image.asset(AppAssets.chaiHotelBackground, fit: BoxFit.cover),
-          ),
-          const DecoratedBox(
-              decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x55000000), Color(0x10000000), Color(0x65000000)],
+          if (backgroundColor != null)
+            ColoredBox(color: backgroundColor!)
+          else
+            Image.asset(
+              imageAsset ?? AppAssets.chaiHotelBackground,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) =>
+                  Image.asset(AppAssets.chaiHotelBackground, fit: BoxFit.cover),
             ),
-          )),
+          if (backgroundColor == null)
+            const DecoratedBox(
+                decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x55000000),
+                  Color(0x10000000),
+                  Color(0x65000000)
+                ],
+              ),
+            )),
           Positioned(
             top: title.contains('\n') ? 30 : 33,
             left: 5,
@@ -96,7 +108,8 @@ class TableCard extends StatelessWidget {
               ),
             ]),
           ),
-          if (centerIcon != null)
+          if (centerGraphic != null) Center(child: centerGraphic),
+          if (centerIcon != null && centerGraphic == null)
             Center(
                 child:
                     Icon(centerIcon, size: 58, color: const Color(0xFFFFD790))),

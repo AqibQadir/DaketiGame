@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:daketi_phase1_modular/core/services/audio_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
@@ -45,11 +46,12 @@ void main() {
     await AudioSettings.initialize();
     await tester.binding.setSurfaceSize(const Size(844, 390));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(const MaterialApp(home: SettingsScreen()));
+    await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: SettingsScreen())));
     await tester.pumpAndSettle();
     expect(find.text('MEDIA'), findsNothing);
     expect(find.text('LANGUAGE'), findsNothing);
-    expect(find.byType(Switch), findsNWidgets(3));
+    expect(find.byType(Switch), findsNWidgets(2));
     await tester.tap(find.byType(Switch).first);
     await tester.pumpAndSettle();
     expect(AudioSettings.media.value, isFalse);

@@ -36,7 +36,7 @@ void main() {
       return rect.left >= viewport.left && rect.right <= viewport.right;
     }).toList();
     expect(visible.map((card) => card.title).toList(),
-        ['LAHORE', 'KARACHI', 'MULTAN']);
+        ['LAHORE', 'KARACHI', 'ISLAMABAD']);
     final controller = tester.widget<PageView>(pages).controller!;
     controller.jumpToPage(1);
     await tester.pumpAndSettle();
@@ -60,7 +60,7 @@ void main() {
             .where((card) => !card.locked)
             .map((card) => card.title)
             .toList(),
-        ['ADDA']);
+        containsAll(['ADDA', 'MEHFIL', 'NAWABI', 'BAAZI']));
     await tester.tap(find.byTooltip('Play for coins'));
     await tester.pumpAndSettle();
     expect(

@@ -1,3 +1,4 @@
+import '../../../../core/widgets/game_styled_dialog.dart';
 import '../../../../core/widgets/player_photo.dart';
 import '../widgets/profile_photo_dialog.dart';
 import '../../../../core/widgets/game_navigation_footer.dart';
@@ -24,7 +25,31 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
-  bool editMenuOpen = false;
+  bool _refreshingStats = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _refreshStats();
+    });
+  }
+
+  Future<void> _refreshStats() async {
+    if (_refreshingStats || !ref.read(authControllerProvider).isAuthenticated) {
+      return;
+    }
+    setState(() => _refreshingStats = true);
+    final success =
+        await ref.read(authControllerProvider.notifier).refreshSession();
+    if (!mounted) return;
+    setState(() => _refreshingStats = false);
+    if (!success && ref.read(authControllerProvider).isAuthenticated) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Could not refresh profile stats. Showing the last loaded values.')));
+    }
+  }
 
   String _number(int value) => value.toString().replaceAllMapped(
       RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]},');
@@ -57,7 +82,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final auth = ref.watch(authControllerProvider);
     final user = auth.user;
     void edit() {
-      setState(() => editMenuOpen = false);
       if (user == null) {
         _message(context, 'Sign in to edit your profile.');
       } else {
@@ -186,20 +210,39 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   overflow: TextOverflow.ellipsis,
                   style:
                       const TextStyle(color: Color(0xFFAAA59E), fontSize: 10)),
-              const SizedBox(height: 8),
-              const Text('REGIONAL',
-                  style: TextStyle(
-                      fontFamily: 'Dirty Brush',
-                      fontSize: 22,
-                      color: Color(0xFFFF8000))),
             ])),
+        if (auth.stats.level case final level?)
+          Positioned(
+              left: 218,
+              top: 257,
+              width: 154,
+              child: Column(children: [
+                Text('LEVEL ${level.number} • ${level.name}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: Color(0xFFFFC16B),
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                LinearProgressIndicator(
+                    value: level.isTop ? 1 : level.progress / 100,
+                    color: const Color(0xFFFF8500),
+                    backgroundColor: Colors.white12),
+                const SizedBox(height: 5),
+                Text(
+                    level.isTop
+                        ? 'Highest level reached'
+                        : '${level.pointsToNext ?? 0} points to ${level.nextName ?? 'next level'}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 9, color: Colors.white60)),
+              ])),
         Positioned(
             left: 393,
             top: 108,
             width: 223,
             child: Column(children: [
-              buildStatRow(
-                  'Worth', user == null ? '—' : _number(auth.stats.totalScore)),
+              buildStatRow('Total Score',
+                  user == null ? '—' : _number(auth.stats.totalScore)),
               buildStatRow('Total Wins', _number(auth.stats.gamesWon)),
               buildStatRow('Matches Played', _number(auth.stats.gamesPlayed)),
               buildStatRow('Card Score',
@@ -218,69 +261,79 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 logout(red: true),
               ])
             ])),
+        if (auth.isAuthenticated)
+          Positioned(
+              left: 610,
+              top: 65,
+              width: 32,
+              height: 32,
+              child: _refreshingStats
+                  ? const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : IconButton(
+                      tooltip: 'Refresh profile stats',
+                      padding: EdgeInsets.zero,
+                      onPressed: _refreshStats,
+                      icon: const Icon(Icons.refresh,
+                          size: 22, color: Color(0xFFFFC16B)))),
         Positioned(
-            left: 602,
-            top: 65,
-            width: 38,
-            height: 32,
+            left: 351,
+            top: 125,
+            width: 34,
+            height: 38,
             child: IconButton(
                 tooltip: 'Profile options',
                 padding: EdgeInsets.zero,
-                icon: const Icon(Icons.more_horiz,
-                    color: Color(0xFFD77505), size: 29),
-                onPressed: () => setState(() => editMenuOpen = !editMenuOpen))),
-        if (editMenuOpen)
+                icon: const Icon(Icons.manage_accounts_outlined,
+                    color: Color(0xFFFFC16B), size: 25),
+                onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (menuContext) => GameStyledDialog(
+                        title: const Text('PROFILE OPTIONS'),
+                        content:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                          ListTile(
+                              leading: const Icon(Icons.edit_outlined,
+                                  color: Color(0xFFFFC16B)),
+                              title: const Text('EDIT'),
+                              onTap: () {
+                                Navigator.pop(menuContext);
+                                edit();
+                              }),
+                          const Divider(color: Colors.white24),
+                          ListTile(
+                              leading: const Icon(
+                                  Icons.manage_accounts_outlined,
+                                  color: Color(0xFFFFC16B)),
+                              title: const Text('Account options'),
+                              enabled: user != null,
+                              onTap: user == null
+                                  ? null
+                                  : () {
+                                      Navigator.pop(menuContext);
+                                      showDialog<void>(
+                                          context: context,
+                                          builder: (_) =>
+                                              const AccountOptionsDialog());
+                                    }),
+                        ]))))),
+        if (user != null)
           Positioned(
-              left: 618,
-              top: 89,
-              width: 178,
-              height: 210,
-              child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(11),
-                    border: Border.all(color: const Color(0xFF8B766B)),
-                    gradient: const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0xFF84412C),
-                          Color(0xFF200A05),
-                          Color(0xFF090909)
-                        ]),
-                    boxShadow: const [
-                      BoxShadow(color: Colors.black54, blurRadius: 9)
-                    ],
-                  ),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    TextButton(onPressed: edit, child: const Text('EDIT')),
-                    TextButton(
-                        onPressed: () {
-                          setState(() => editMenuOpen = false);
-                          Navigator.pushNamed(context, AppRoutes.bonusRunner);
-                        },
-                        child: const Text('Bonus Run')),
-                    TextButton(
-                        onPressed: user == null
-                            ? null
-                            : () {
-                                setState(() => editMenuOpen = false);
-                                Navigator.pushNamed(
-                                    context, AppRoutes.bonusHistory);
-                              },
-                        child: const Text('Run history')),
-                    TextButton(
-                        onPressed: user == null
-                            ? null
-                            : () {
-                                setState(() => editMenuOpen = false);
-                                showDialog<void>(
-                                  context: context,
-                                  barrierDismissible: true,
-                                  builder: (_) => const AccountOptionsDialog(),
-                                );
-                              },
-                        child: const Text('Account options')),
-                  ]))),
+              left: 321,
+              top: 173,
+              width: 30,
+              height: 30,
+              child: IconButton(
+                  tooltip: 'Change profile photo',
+                  padding: EdgeInsets.zero,
+                  style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFFFF8500),
+                      foregroundColor: const Color(0xFF20150C),
+                      side: const BorderSide(
+                          color: Color(0xFFFFD699), width: 1.5)),
+                  icon: const Icon(Icons.add, size: 22),
+                  onPressed: () => showProfilePhotoDialog(context))),
       ])),
     ));
   }

@@ -16,13 +16,19 @@ class ResultsController extends GameController {
           restClient: GameRestClient(baseUrl: 'http://localhost'),
           socketService: GameSocketService(serverUrl: 'http://localhost'),
         ) {
-    state =
-        GameSessionState(playerId: 'b', winner: tied ? 'draw' : won ? 'b' : 'a', scores: [
-      {'id': 'a', 'name': 'Ayesha Khan', 'score': 125},
-      {'id': 'b', 'name': 'Local player', 'score': tied ? 125 : 120},
-      {'id': 'c', 'name': 'Hamza Malik', 'score': 80},
-      {'id': 'd', 'name': 'Mahnoor Fatima', 'score': 30},
-    ]);
+    state = GameSessionState(
+        playerId: 'b',
+        winner: tied
+            ? 'draw'
+            : won
+                ? 'b'
+                : 'a',
+        scores: [
+          {'id': 'a', 'name': 'Ayesha Khan', 'score': 125},
+          {'id': 'b', 'name': 'Local player', 'score': tied ? 125 : 120},
+          {'id': 'c', 'name': 'Hamza Malik', 'score': 80},
+          {'id': 'd', 'name': 'Mahnoor Fatima', 'score': 30},
+        ]);
   }
 }
 
@@ -30,12 +36,21 @@ void main() {
   testWidgets('winner gets note rain and close returns home', (tester) async {
     final nav = GlobalKey<NavigatorState>();
     await tester.pumpWidget(ProviderScope(
-      overrides: [gameControllerProvider.overrideWith((ref) => ResultsController(false, won: true))],
-      child: MaterialApp(navigatorKey: nav, home: const Scaffold(body: Text('Old game')),
-        routes: {AppRoutes.home: (_) => const Scaffold(body: Text('Home destination'))}),
+      overrides: [
+        gameControllerProvider
+            .overrideWith((ref) => ResultsController(false, won: true))
+      ],
+      child: MaterialApp(
+          navigatorKey: nav,
+          home: const Scaffold(body: Text('Old game')),
+          routes: {
+            AppRoutes.home: (_) =>
+                const Scaffold(body: Text('Home destination'))
+          }),
     ));
     nav.currentState!.push(GamePopupRoute<void>(
-      settings: const RouteSettings(name: AppRoutes.results), child: const GameResultsScreen()));
+        settings: const RouteSettings(name: AppRoutes.results),
+        child: const GameResultsScreen()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(WinnerNoteRain), findsOneWidget);
@@ -69,7 +84,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         // Manifest lookup is case-sensitive even on macOS test filesystems.
-        final assets = (await AssetManifest.loadFromAssetBundle(rootBundle)).listAssets();
+        final assets =
+            (await AssetManifest.loadFromAssetBundle(rootBundle)).listAssets();
         for (final image in tester.widgetList<Image>(find.byType(Image))) {
           if (image.image case final AssetImage asset) {
             expect(assets, contains(asset.assetName));

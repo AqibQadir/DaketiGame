@@ -93,7 +93,8 @@ class RecoverySocket extends GameSocketService {
       {required String gameId,
       required String playerName,
       String? token,
-      String? reconnectToken}) async {
+      String? reconnectToken,
+      String? guestId}) async {
     joins++;
     receivedReconnectToken = reconnectToken;
     return {

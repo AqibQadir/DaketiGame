@@ -55,6 +55,10 @@ class PushNotificationService {
       }
     }
     if (_disposed) return;
+    await FirebaseMessaging.instance
+        .setForegroundNotificationPresentationOptions(
+            alert: true, badge: true, sound: true);
+    if (_disposed) return;
     _subscriptions
         .add(FirebaseMessaging.instance.onTokenRefresh.listen((value) {
       _deviceToken = value;

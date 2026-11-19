@@ -1,3 +1,4 @@
+import '../../../../core/widgets/enable_notifications_button.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/services/audio_settings.dart';
 
@@ -17,7 +18,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   double musicVolume = AudioSettings.effectiveMusicVolume;
   bool soundEffects = AudioSettings.media.value;
   bool vibration = false;
-  bool notification = true;
 
   Widget toggleRow({
     required String label,
@@ -120,15 +120,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   });
                                 },
                               ),
-                              toggleRow(
-                                label: 'Notification',
-                                value: notification,
-                                onChanged: (value) {
-                                  setState(() {
-                                    notification = value;
-                                  });
-                                },
-                              ),
+                              const SizedBox(height: 8),
+                              const EnableNotificationsButton(),
                             ],
                           ),
                         ),

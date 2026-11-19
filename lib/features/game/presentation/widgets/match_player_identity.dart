@@ -40,6 +40,31 @@ const _botRoster = <MatchPlayerIdentity>[
   MatchPlayerIdentity('Zoya', 'assets/images/players/ai/zoya.jpg'),
 ];
 
+const _cityProfileNames = [
+  'Ahad',
+  'Arham',
+  'Ayan',
+  'Daniyal',
+  'Hamza',
+  'Aiza',
+  'Alishba',
+  'Anaya',
+  'Areeba',
+  'Ayesha'
+];
+const _profileCities = {
+  'lahore',
+  'karachi',
+  'multan',
+  'islamabad',
+  'faisalabad',
+  'peshawar',
+  'quetta',
+  'gujranwala',
+  'sialkot',
+  'hyderabad'
+};
+
 int _stableIdentitySeed(String value) {
   var hash = 17;
   for (final codeUnit in value.codeUnits) {
@@ -50,7 +75,8 @@ int _stableIdentitySeed(String value) {
 
 /// The same seat assignment is used by the board and results, before ranking.
 Map<String, MatchPlayerIdentity> matchPlayerIdentities(
-    DaketiGame game, String? localPlayerId, String matchId) {
+    DaketiGame game, String? localPlayerId, String matchId,
+    {String? city}) {
   final localIndex = game.players.indexWhere((p) => p.id == localPlayerId);
   final opponents = localIndex < 0
       ? game.players.where((p) => p.id != localPlayerId).toList()
@@ -62,11 +88,18 @@ Map<String, MatchPlayerIdentity> matchPlayerIdentities(
     if (opponents.length >= 2) opponents[0],
     if (opponents.length >= 3) opponents[2],
   ];
+  final profileCity = city ?? game.city;
+  final roster = _profileCities.contains(profileCity)
+      ? List.generate(
+          10,
+          (i) => MatchPlayerIdentity(_cityProfileNames[i],
+              'assets/images/players/cities/$profileCity/${(i + 1).toString().padLeft(2, '0')}.jpg'))
+      : _botRoster;
   final seed = _stableIdentitySeed(matchId);
   final step = 1 + (seed ~/ 5) % 4;
   return {
     for (final entry in seats.indexed)
       if (entry.$2.isAi)
-        entry.$2.id: _botRoster[(seed + entry.$1 * step) % _botRoster.length],
+        entry.$2.id: roster[(seed + entry.$1 * step) % roster.length],
   };
 }

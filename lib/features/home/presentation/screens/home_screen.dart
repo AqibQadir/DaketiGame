@@ -131,11 +131,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       CircleAvatar(
                         radius: 20,
                         backgroundColor: const Color(0xFFE0CDB9),
-                        child: user?.imageUrl == null
-                            ? const Icon(Icons.person, color: Color(0xFF4D3324))
-                            : SizedBox.expand(
-                                child: ClipOval(
-                                    child: PlayerPhoto(url: user!.imageUrl))),
+                        child: SizedBox.expand(
+                            child: ClipOval(
+                                child: PlayerPhoto(url: user?.imageUrl))),
                       ),
                       const SizedBox(width: 8),
                       Column(
@@ -153,7 +151,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ),
                           ),
                           Text(
-                            user == null ? 'GUEST' : 'PERSONAL',
+                            user == null
+                                ? 'GUEST'
+                                : auth.stats.level == null
+                                    ? 'PERSONAL'
+                                    : '${auth.stats.level!.name} • ${auth.stats.totalScore} PTS',
                             style: const TextStyle(fontSize: 10),
                           ),
                         ],
@@ -180,6 +182,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
             const GameNavigationFooter(),
+            if (!auth.isAuthenticated)
+              const Positioned(
+                  left: 140,
+                  right: 90,
+                  bottom: 20,
+                  child: Text(
+                      'Guest coins transfer at signup • Guest games are not saved',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white60, fontSize: 9))),
             if (auth.isAuthenticated &&
                 (ref.watch(friendsProvider).incoming.isNotEmpty ||
                     ref

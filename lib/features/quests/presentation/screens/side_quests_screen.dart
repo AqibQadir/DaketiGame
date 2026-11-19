@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../../core/services/game_sound_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/routes/app_routes.dart';
@@ -61,6 +62,7 @@ class _SideQuestsScreenState extends ConsumerState<SideQuestsScreen>
           await ref.read(dailyMissionsProvider.notifier).claim(mission.key);
       if (!mounted) return;
       if (credited > 0) {
+        GameSoundService.coinsCollected();
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('$credited coins added to your wallet')));
       }

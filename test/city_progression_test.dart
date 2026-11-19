@@ -36,6 +36,18 @@ CityProgression progressionFixture({int available = 800}) =>
       ],
     });
 void main() {
+  test('three completed city games leaves seven to unlock Mehfil', () {
+    const stage = CityStage(
+        id: 'gold',
+        name: 'MEHFIL',
+        stake: 300,
+        unlockAt: 10,
+        unlocked: false,
+        gamesRemaining: 10);
+    const city = CityProgress(
+        id: 'lahore', name: 'Lahore', gamesCompleted: 3, stages: [stage]);
+    expect(city.gamesLeftFor(stage), 7);
+  });
   test('city unlocks and available funds are server authoritative', () {
     final data = progressionFixture(available: 100);
     expect(data.city('lahore')!.stage('gold')!.unlocked, true);

@@ -16,9 +16,9 @@ void main() {
       ]);
       addTearDown(container.dispose);
       final balance = container.read(startingBalanceProvider);
-      expect(balance.coins, signedIn ? 0 : 200);
+      expect(balance.coins, 0);
       expect(balance.rupees, signedIn ? 10 : 0);
-      expect(balance.coinsKnown, !signedIn);
+      expect(balance.coinsKnown, false);
     });
   }
   for (final screen in [const MultiplayerScreen(), const FriendsScreen()]) {

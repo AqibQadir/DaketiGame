@@ -1,3 +1,4 @@
+import '../../data/saved_room_setups.dart';
 import 'package:flutter/material.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../auth/presentation/widgets/account_required_screen.dart';
@@ -49,6 +50,50 @@ class _MultiplayerScreenState extends ConsumerState<MultiplayerScreen> {
       .trim();
 
   bool _identityPending = false;
+  bool _savingSetup = false;
+
+  Future<void> saveSetup() async {
+    if (_savingSetup || !(roomForm.currentState?.validate() ?? false)) return;
+    final accountId = ref.read(authControllerProvider).user?.id;
+    if (roomCity == null || accountId == null) {
+      _message('Select a city and load your profile before saving.');
+      return;
+    }
+    setState(() => _savingSetup = true);
+    try {
+      await ref.read(savedRoomSetupsStorageProvider).save(
+          accountId,
+          SavedRoomSetup(
+              name: roomNameController.text.trim(),
+              city: roomCity!,
+              stage: stageId,
+              players: maxPlayers));
+      ref.invalidate(savedRoomSetupsProvider(accountId));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Room setup saved on this device')));
+      }
+    } catch (_) {
+      if (mounted) _message('Could not save this setup. Please try again.');
+    } finally {
+      if (mounted) setState(() => _savingSetup = false);
+    }
+  }
+
+  Future<void> deleteSetup(String accountId, SavedRoomSetup setup) async {
+    if (_savingSetup) return;
+    setState(() => _savingSetup = true);
+    try {
+      await ref
+          .read(savedRoomSetupsStorageProvider)
+          .remove(accountId, setup.name);
+      ref.invalidate(savedRoomSetupsProvider(accountId));
+    } catch (_) {
+      if (mounted) _message('Could not remove this setup. Please try again.');
+    } finally {
+      if (mounted) setState(() => _savingSetup = false);
+    }
+  }
 
   Future<bool> ensureIdentity() async {
     if (playerName.isNotEmpty) return true;
@@ -153,6 +198,10 @@ class _MultiplayerScreenState extends ConsumerState<MultiplayerScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (!auth.isAuthenticated) return const AccountRequiredScreen();
+    final accountId = auth.user?.id;
+    final setups = accountId == null
+        ? null
+        : ref.watch(savedRoomSetupsProvider(accountId));
     final progression = ref.watch(cityProgressionProvider);
     final city = progression.asData?.value.city(roomCity?.artwork ?? '');
     final selectedStage = city?.stage(stageId);
@@ -210,6 +259,78 @@ class _MultiplayerScreenState extends ConsumerState<MultiplayerScreen> {
                                             : createRoom),
                                   ]),
                                   const SizedBox(height: 12),
+                                  if (setups != null)
+                                    setups.when(
+                                      loading: () => const SizedBox.shrink(),
+                                      error: (_, __) => TextButton(
+                                          onPressed: () => ref.invalidate(
+                                              savedRoomSetupsProvider(
+                                                  accountId!)),
+                                          child:
+                                              const Text('Retry saved setups')),
+                                      data: (rooms) => rooms.isEmpty
+                                          ? const SizedBox.shrink()
+                                          : ExpansionTile(
+                                              tilePadding: EdgeInsets.zero,
+                                              title: Text(
+                                                  'Saved setups (${rooms.length})',
+                                                  style: const TextStyle(
+                                                      fontSize: 13,
+                                                      color:
+                                                          Color(0xFFFFC16B))),
+                                              subtitle: const Text(
+                                                  'Load a setup to create a fresh room',
+                                                  style:
+                                                      TextStyle(fontSize: 10)),
+                                              children: [
+                                                  for (final setup in rooms)
+                                                    ListTile(
+                                                      dense: true,
+                                                      contentPadding:
+                                                          EdgeInsets.zero,
+                                                      title: Text(setup.name,
+                                                          style:
+                                                              const TextStyle(
+                                                                  fontSize:
+                                                                      13)),
+                                                      subtitle: Text(
+                                                          '${setup.city.cityName} • ${setup.stage.toUpperCase()} • ${setup.players} players',
+                                                          style:
+                                                              const TextStyle(
+                                                                  fontSize:
+                                                                      10)),
+                                                      onTap: loading ||
+                                                              _savingSetup
+                                                          ? null
+                                                          : () => setState(() {
+                                                                roomNameController
+                                                                        .text =
+                                                                    setup.name;
+                                                                roomCity =
+                                                                    setup.city;
+                                                                stageId =
+                                                                    setup.stage;
+                                                                maxPlayers =
+                                                                    setup
+                                                                        .players;
+                                                              }),
+                                                      trailing: IconButton(
+                                                          tooltip:
+                                                              'Delete saved setup',
+                                                          onPressed: loading ||
+                                                                  _savingSetup
+                                                              ? null
+                                                              : () =>
+                                                                  deleteSetup(
+                                                                      accountId!,
+                                                                      setup),
+                                                          icon: const Icon(
+                                                              Icons
+                                                                  .delete_outline,
+                                                              size: 18)),
+                                                    ),
+                                                ]),
+                                    ),
                                   TextFormField(
                                     controller: roomNameController,
                                     enabled: !loading,
@@ -277,6 +398,8 @@ class _MultiplayerScreenState extends ConsumerState<MultiplayerScreen> {
                                                 if (city != null)
                                                   DropdownButtonFormField<
                                                           String>(
+                                                      key: ValueKey(
+                                                          '${roomCity?.artwork}-$stageId'),
                                                       initialValue:
                                                           city.stage(stageId) ==
                                                                   null
@@ -395,6 +518,20 @@ class _MultiplayerScreenState extends ConsumerState<MultiplayerScreen> {
                                       )),
                                     ],
                                   ]),
+                                  TextButton.icon(
+                                      onPressed: loading || _savingSetup
+                                          ? null
+                                          : saveSetup,
+                                      icon: const Icon(
+                                          Icons.bookmark_add_outlined,
+                                          size: 18),
+                                      label: Text(_savingSetup
+                                          ? 'Saving…'
+                                          : 'Save room setup')),
+                                  const Text(
+                                      'Saved on this device. Each match gets a new room code.',
+                                      style: TextStyle(
+                                          fontSize: 10, color: Colors.white54)),
                                   const Padding(
                                       padding:
                                           EdgeInsets.symmetric(vertical: 10),

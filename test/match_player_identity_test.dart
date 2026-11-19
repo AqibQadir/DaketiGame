@@ -5,6 +5,41 @@ import 'package:daketi_phase1_modular/features/game/presentation/widgets/match_p
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('all cities use their supplied portraits and preserve human identities',
+      () {
+    final game = DaketiGame.fromJson({
+      'gameId': '4308',
+      'players': [
+        {'id': 'local', 'name': 'Me', 'type': 'human'},
+        {'id': 'friend', 'name': 'Friend', 'type': 'human'},
+        {'id': 'bot', 'name': 'AI', 'type': 'ai'},
+      ]
+    });
+    for (final city in [
+      'lahore',
+      'karachi',
+      'multan',
+      'islamabad',
+      'faisalabad',
+      'peshawar',
+      'quetta',
+      'gujranwala',
+      'sialkot',
+      'hyderabad'
+    ]) {
+      final board = matchPlayerIdentities(game, 'local', '4308', city: city);
+      final results = matchPlayerIdentities(game, 'local', '4308', city: city);
+      expect(board.keys, ['bot']);
+      expect(board['bot']!.avatarAsset, contains('/cities/$city/'));
+      expect(results['bot']!.avatarAsset, board['bot']!.avatarAsset);
+      for (var i = 1; i <= 10; i++) {
+        expect(
+            File('assets/images/players/cities/$city/${i.toString().padLeft(2, '0')}.jpg')
+                .existsSync(),
+            isTrue);
+      }
+    }
+  });
   test('bot identities follow board seats and survive score sorting', () {
     for (final count in [2, 3, 4]) {
       final game = DaketiGame.fromJson({

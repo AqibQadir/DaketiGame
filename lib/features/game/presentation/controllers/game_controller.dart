@@ -1,3 +1,4 @@
+import '../../../auth/data/guest_allowance.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,7 +57,7 @@ class GameSessionState {
     this.scores = const [],
     this.activity,
     this.disconnectedPlayer,
-    this.lastAiCount = 1,
+    this.lastAiCount = 2,
     this.lastDifficulty = 'master',
     this.chatMessages = const [],
     this.latestChatMessage,
@@ -189,6 +190,9 @@ final gameControllerProvider =
     restClient: ref.watch(gameRestClientProvider),
     socketService: ref.watch(gameSocketServiceProvider),
     tokenLoader: ref.watch(authTokenStorageProvider).read,
+    guestIdLoader: () => ref.read(guestAllowanceProvider.notifier).ensure(),
+    onGuestBalance: (data) =>
+        ref.read(guestAllowanceProvider.notifier).applyBalance(data),
     accountIdLoader: () => ref.read(authControllerProvider).user?.id,
     sessionValidator: () =>
         ref.read(authControllerProvider.notifier).refreshSession(),
@@ -199,6 +203,10 @@ final gameControllerProvider =
       ref.invalidate(cityProgressionProvider);
     },
     onGameCompleted: () async {
+      if (!ref.read(authControllerProvider).isAuthenticated) {
+        await ref.read(guestAllowanceProvider.notifier).ensure();
+        return;
+      }
       ref.invalidate(walletProvider);
       ref.invalidate(cityProgressionProvider);
       ref.invalidate(dailyMissionsProvider);
@@ -213,6 +221,8 @@ class GameController extends StateNotifier<GameSessionState> {
     required GameRestClient restClient,
     required GameSocketService socketService,
     Future<String?> Function()? tokenLoader,
+    Future<String?> Function()? guestIdLoader,
+    void Function(Map<String, dynamic>)? onGuestBalance,
     String? Function()? accountIdLoader,
     Future<bool> Function()? sessionValidator,
     Future<bool> Function()? eligibilityValidator,
@@ -222,6 +232,8 @@ class GameController extends StateNotifier<GameSessionState> {
         _restClient = restClient,
         _socketService = socketService,
         _tokenLoader = tokenLoader ?? _noToken,
+        _guestIdLoader = guestIdLoader ?? _noToken,
+        _onGuestBalance = onGuestBalance,
         _accountIdLoader = accountIdLoader,
         _sessionValidator = sessionValidator,
         _eligibilityValidator = eligibilityValidator,
@@ -236,9 +248,12 @@ class GameController extends StateNotifier<GameSessionState> {
   final GameRestClient _restClient;
   Future<void>? _rejoinOperation;
   String? _reconnectToken;
+  String? _practiceCity, _practiceStage;
   bool _resuming = false;
   final GameSocketService _socketService;
   final Future<String?> Function() _tokenLoader;
+  final Future<String?> Function() _guestIdLoader;
+  final void Function(Map<String, dynamic>)? _onGuestBalance;
   final String? Function()? _accountIdLoader;
   final Future<bool> Function()? _sessionValidator;
   final Future<bool> Function()? _eligibilityValidator;
@@ -391,6 +406,7 @@ class GameController extends StateNotifier<GameSessionState> {
           gameId: previous.gameId,
           playerName: previous.playerName,
           token: currentToken,
+          guestId: currentToken == null ? await _guestIdLoader() : null,
           reconnectToken: previous.reconnectToken);
       if (!_isSession(session)) return false;
       final restored = _gameFrom(response['gameState']);
@@ -438,17 +454,25 @@ class GameController extends StateNotifier<GameSessionState> {
 
   Future<bool> createSoloGame({
     required String playerName,
-    int aiCount = 1,
+    int aiCount = 2,
     String difficulty = 'master',
+    String? city,
+    String? stage,
   }) async {
     if (state.isLoading) return false;
     final session = _beginGame(playerName: playerName, multiplayer: false);
-    state = state.copyWith(lastAiCount: aiCount, lastDifficulty: difficulty);
+    _practiceCity = city;
+    _practiceStage = stage;
+    state = state.copyWith(lastAiCount: 2, lastDifficulty: difficulty);
     try {
       final token = await _validatedTokenForGame();
       if (!_isSession(session)) return false;
       final created = await _restClient.createSoloGame(
-          playerName: playerName, aiCount: aiCount, difficulty: difficulty);
+          playerName: playerName,
+          aiCount: 2,
+          difficulty: difficulty,
+          city: city,
+          stage: stage);
       if (!_isSession(session)) return false;
       state = state.copyWith(gameId: created.gameId, game: created.game);
       return await _joinRoom(session, created.gameId, playerName, token);
@@ -524,6 +548,7 @@ class GameController extends StateNotifier<GameSessionState> {
         gameId: gameId,
         playerName: playerName,
         token: token,
+        guestId: token == null ? await _guestIdLoader() : null,
         reconnectToken: reconnectToken);
     if (!_isSession(session)) return false;
     final snapshot = _gameFrom(response['gameState']);
@@ -613,6 +638,8 @@ class GameController extends StateNotifier<GameSessionState> {
     return createSoloGame(
       playerName: state.playerName ?? 'Player',
       aiCount: state.lastAiCount,
+      city: state.game?.city ?? _practiceCity,
+      stage: state.game?.stage ?? _practiceStage,
       difficulty: state.lastDifficulty,
     );
   }
@@ -874,6 +901,10 @@ class GameController extends StateNotifier<GameSessionState> {
       });
       return;
     }
+    if (event.name == 'guest_balance') {
+      _onGuestBalance?.call(event.data);
+      return;
+    }
     if (state.gameId == null) return;
     final eventGameId = event.data['gameId']?.toString() ??
         (event.data['gameState'] is Map
@@ -1057,6 +1088,7 @@ class GameController extends StateNotifier<GameSessionState> {
         gameId: gameId,
         playerName: playerName,
         token: token,
+        guestId: token == null ? await _guestIdLoader() : null,
         reconnectToken: _reconnectToken ?? state.previousGame?.reconnectToken,
       );
       if (!_isSession(session) || state.gameId != gameId) return;

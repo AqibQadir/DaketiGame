@@ -2,8 +2,8 @@
 enum TableRoom {
   oldLahore('Lahore', 'lahore'),
   karachiClan('Karachi', 'karachi'),
-  thaiBliss('Multan', 'multan'),
   islamabad('Islamabad', 'islamabad'),
+  thaiBliss('Multan', 'multan'),
   faisalabad('Faisalabad', 'faisalabad'),
   peshawar('Peshawar', 'peshawar'),
   quetta('Quetta', 'quetta'),
@@ -42,7 +42,9 @@ extension TableRoomDetails on TableRoom {
     return null;
   }
 
-  String get imageAsset => 'assets/images/cities/${artwork}_table.png';
+  String get imageAsset => tableAsset();
+  String tableAsset({bool advanced = false}) =>
+      'assets/images/cities/game_tables/$artwork${advanced ? '2' : ''}.jpg';
   String backgroundAsset({required bool portrait, bool dark = false}) =>
       'assets/images/cities/${artwork}_${portrait ? (dark ? "portrait_dark" : "portrait") : "landscape"}.png';
 }

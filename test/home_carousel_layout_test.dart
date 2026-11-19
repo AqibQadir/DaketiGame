@@ -42,7 +42,7 @@ void main() {
             'Sign up to create or join custom rooms, add friends, and send friend requests.'),
         findsOneWidget);
     expect(find.textContaining('Rs '), findsNothing);
-    expect(find.text('200'), findsOneWidget);
+    expect(find.text('—'), findsWidgets);
     await tester.tap(find.text('SIGN UP'));
     await tester.pumpAndSettle();
     expect(find.text('SIGNUP OPEN'), findsOneWidget);

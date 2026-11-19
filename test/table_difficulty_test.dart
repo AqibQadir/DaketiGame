@@ -28,6 +28,8 @@ class RecordingGameController extends GameController {
     required String playerName,
     int aiCount = 1,
     String difficulty = 'master',
+    String? city,
+    String? stage,
   }) async {
     requestedDifficulty = difficulty;
     requestedOpponents = aiCount;
@@ -66,12 +68,6 @@ void main() {
         await tester
             .tapAt(tester.getRect(card).bottomRight - const Offset(8, 8));
         await tester.pumpAndSettle();
-        if (tier.locked) {
-          expect(find.byType(GuestOpponentScreen), findsNothing);
-          expect(controller.requestedOpponents, isNull);
-          expect(tester.takeException(), isNull);
-          return;
-        }
         expect(find.textContaining('NO COIN STAKES'), findsOneWidget);
         final setup = tester
             .widget<GuestOpponentScreen>(find.byType(GuestOpponentScreen));
@@ -81,16 +77,17 @@ void main() {
         expect(find.text('BEGINNER'), findsNothing);
         expect(find.text('MASTER'), findsNothing);
         expect(find.text('CUSTOM'), findsNothing);
-        await tester.tap(find.text('3 OPPONENTS'));
+        expect(find.text('3 OPPONENTS'), findsNothing);
+        expect(find.text('YOU + 2 AI PLAYERS'), findsOneWidget);
         await tester.pumpAndSettle();
         await tester.tap(find.text('PLAY'));
         await tester.pumpAndSettle();
         expect(
             controller.requestedDifficulty,
-            room == TableRoom.oldLahore && tier == TableTier.silver
+            const [TableTier.silver, TableTier.gold].contains(tier)
                 ? 'beginner'
                 : 'master');
-        expect(controller.requestedOpponents, 3);
+        expect(controller.requestedOpponents, 2);
         expect(tester.takeException(), isNull);
       });
     }
@@ -110,7 +107,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('AI DIFFICULTY'), findsOneWidget);
-    expect(find.text('CUSTOM'), findsOneWidget);
+    expect(find.text('CUSTOM'), findsNothing);
+    expect(find.text('YOU + 2 AI PLAYERS'), findsOneWidget);
     await tester.tap(find.text('BEGINNER'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('PLAY'));

@@ -1,3 +1,4 @@
+import '../features/auth/domain/player_level.dart';
 import '../features/tables/domain/city_progression.dart';
 import 'dart:async';
 import 'package:app_links/app_links.dart';
@@ -221,6 +222,7 @@ class _DaketiAppState extends ConsumerState<DaketiApp>
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(levelLadderProvider);
     ref.watch(friendsProvider);
     ref.listen(authControllerProvider, (previous, next) {
       if (next.isAuthenticated) hadAuthenticatedSession = true;

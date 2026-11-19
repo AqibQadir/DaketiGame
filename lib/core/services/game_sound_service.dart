@@ -44,6 +44,9 @@ class GameSoundService {
   static void uiClick() => _play(_uiPlayer, 'CardMove.wav', volume: .4);
   static void cardSelected() => _play(_uiPlayer, 'SwipeCard.wav', volume: .55);
   static void shuffle() => _play(_gamePlayer, 'cards.wav', volume: .72);
+
+  /// Collection cue, played only after the server confirms a new reward.
+  static void coinsCollected() => _play(_uiPlayer, 'anycard.wav', volume: .65);
   static void cardMove() => _play(_gamePlayer, 'anycard.wav', volume: .78);
   static void aceDrawn() => _play(_gamePlayer, 'ifyougetA.wav', volume: .78);
   static void stealCard({required bool third}) =>

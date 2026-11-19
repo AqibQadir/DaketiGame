@@ -73,6 +73,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         );
     if (!mounted) return;
     if (success) {
+      final guestCoins = ref.read(authControllerProvider).guestCoins;
+      if (guestCoins != null && guestCoins > 0) {
+        await showGameAlert(context,
+            '$guestCoins guest coins added to your account. Your guest match history is not transferred.');
+        if (!mounted) return;
+      }
       ref.read(pendingReferralProvider.notifier).state = null;
       Navigator.pushNamedAndRemoveUntil(context, AppRoutes.home,
           (route) => route.settings.name == AppRoutes.welcome);

@@ -54,7 +54,8 @@ class RoomSocket extends GameSocketService {
       {required String gameId,
       required String playerName,
       String? token,
-      String? reconnectToken}) async {
+      String? reconnectToken,
+      String? guestId}) async {
     joins++;
     if (pendingJoin != null) return pendingJoin!.future;
     return {'success': true, 'playerId': 'p0', 'gameState': room(count: count)};

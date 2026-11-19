@@ -75,6 +75,31 @@ void main() {
     expect(response['reclaimed'], isTrue);
   });
 
+  test('guest join carries guest credential and account token takes priority',
+      () async {
+    var calls = 0;
+    onEvent = (ws, id, event) {
+      final payload = event[1] as Map;
+      if (calls++ == 0) {
+        expect(payload['guestId'], 'private-guest');
+        expect(payload.containsKey('token'), false);
+      } else {
+        expect(payload['token'], 'jwt');
+        expect(payload.containsKey('guestId'), false);
+      }
+      ws.add('43$id[{"success":true}]');
+    };
+    await client.connect();
+    await client.joinGame(
+        gameId: '0042', playerName: 'A', guestId: 'private-guest');
+    await client.joinGame(
+        gameId: '0042',
+        playerName: 'A',
+        guestId: 'private-guest',
+        token: 'jwt');
+    expect(calls, 2);
+  });
+
   test('malformed acknowledgements fail instead of reporting a successful move',
       () async {
     onEvent = (ws, id, event) => ws.add('43$id[null]');

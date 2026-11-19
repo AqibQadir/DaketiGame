@@ -39,6 +39,8 @@ class GameRestClient {
     required String playerName,
     int aiCount = 1,
     String difficulty = 'master',
+    String? city,
+    String? stage,
   }) async {
     final response = await _client
         .post(
@@ -47,7 +49,9 @@ class GameRestClient {
           body: jsonEncode({
             'playerName': playerName,
             'aiCount': aiCount,
-            'difficulty': difficulty
+            'difficulty': difficulty,
+            if (city != null) 'city': city,
+            if (stage != null) 'stage': stage
           }),
         )
         .timeout(const Duration(seconds: 15));

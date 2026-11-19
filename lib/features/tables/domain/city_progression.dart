@@ -27,10 +27,15 @@ class CityProgress {
       {required this.id,
       required this.name,
       required this.gamesCompleted,
-      required this.stages});
+      required this.stages,
+      this.gamesStaked = 0,
+      this.gamesPractice = 0});
   final String id, name;
-  final int gamesCompleted;
+  final int gamesCompleted, gamesStaked, gamesPractice;
   final List<CityStage> stages;
+  int gamesLeftFor(CityStage stage) =>
+      (stage.unlockAt - gamesCompleted).clamp(0, stage.unlockAt);
+
   CityStage? stage(String id) {
     for (final item in stages) {
       if (item.id == id) return item;
@@ -42,6 +47,8 @@ class CityProgress {
       id: json['id'] as String,
       name: json['name'] as String,
       gamesCompleted: (json['gamesCompleted'] as num).toInt(),
+      gamesStaked: (json['gamesStaked'] as num?)?.toInt() ?? 0,
+      gamesPractice: (json['gamesPractice'] as num?)?.toInt() ?? 0,
       stages: (json['stages'] as List)
           .map((e) => CityStage.fromJson((e as Map).cast<String, dynamic>()))
           .toList());

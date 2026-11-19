@@ -4,10 +4,17 @@ enum TableTier {
   silver('ADDA', 'LOW STAKES', '100', '0', 'STARTER'),
   gold('MEHFIL', 'MID STAKES', '300', '10', 'POPULAR'),
   platinum('NAWABI', 'HIGHEST STAKES', '500', '25', ''),
-  diamond('BAAZI', 'EXCLUSIVE STAKES', '700', '45', '');
+  diamond('BAAZI', 'EXCLUSIVE STAKES', '700', '50', '');
 
   const TableTier(
       this.title, this.subtitle, this.buyIn, this.reward, this.badge);
+
+  String get difficultyLabel => switch (this) {
+        TableTier.silver => 'Baccha',
+        TableTier.gold => 'Khiladi',
+        TableTier.platinum => 'Ustaad',
+        TableTier.diamond => 'Badshah',
+      };
 
   bool get locked => this != TableTier.silver;
 
@@ -36,7 +43,7 @@ class TableMatchSelection {
   // The current solo API uses beginner and master. Keep the progression here
   // so room/tier balancing never depends on a player's manual guest setting.
   String get difficulty =>
-      room == TableRoom.oldLahore && tier == TableTier.silver
+      const [TableTier.silver, TableTier.gold].contains(tier)
           ? 'beginner'
           : 'master';
 }

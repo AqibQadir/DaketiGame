@@ -1,3 +1,6 @@
+import '../../../tables/domain/table_match_selection.dart';
+import '../../../tables/domain/table_room.dart';
+import '../../../../core/widgets/player_photo.dart';
 import '../widgets/match_player_identity.dart';
 import '../widgets/winner_note_rain.dart';
 import 'package:flutter/material.dart';
@@ -45,13 +48,24 @@ class _GameResultsScreenState extends ConsumerState<GameResultsScreen> {
     final social = signedIn ? ref.watch(friendsProvider) : null;
     final session = ref.watch(gameControllerProvider);
     final game = session.game;
+    final selection = ModalRoute.of(context)?.settings.arguments;
+    final city = selection is TableMatchSelection
+        ? selection.room
+        : TableRoomDetails.forCity(game?.city);
+    final stage = selection is TableMatchSelection
+        ? selection.tier.name
+        : game?.stage;
     final settlement = session.settlement;
     final paidWinner =
         settlement?.outcome == 'win' ? settlement?.winnerPlayerId : null;
     final identities = game == null
         ? <String, MatchPlayerIdentity>{}
         : matchPlayerIdentities(
-            game, session.playerId, session.gameId ?? game.gameId);
+            game, session.playerId, session.gameId ?? game.gameId,
+            city: switch (ModalRoute.of(context)?.settings.arguments) {
+              TableMatchSelection selection => selection.room.artwork,
+              _ => game.city,
+            });
     final winnerText = session.winner == 'draw'
         ? 'DRAW'
         : session.playerId != null && session.winner == session.playerId
@@ -86,6 +100,7 @@ class _GameResultsScreenState extends ConsumerState<GameResultsScreen> {
     final sharedFirst = session.winner == 'draw' && tiedAtTop;
     return Scaffold(
       body: GameBackground(
+        imageAsset: city?.tableAsset(advanced: const ['platinum', 'diamond'].contains(stage)),
         overlayOpacity: 0.18,
         child: SafeArea(
           child: Center(
@@ -239,6 +254,13 @@ class _GameResultsScreenState extends ConsumerState<GameResultsScreen> {
                                           gameId: session.gameId)
                                       : null,
                                   child: _ResultRow(
+                                    avatarUrl:
+                                        id == session.playerId && !blocked
+                                            ? ref
+                                                .watch(authControllerProvider)
+                                                .user
+                                                ?.imageUrl
+                                            : null,
                                     avatarAsset: identities[id]?.avatarAsset ??
                                         AppAssets.playerAvatar,
                                     name: blocked
@@ -385,6 +407,7 @@ class _ResultRow extends StatelessWidget {
   const _ResultRow(
       {required this.name,
       required this.avatarAsset,
+      this.avatarUrl,
       required this.points,
       required this.rank,
       required this.winner,
@@ -393,6 +416,7 @@ class _ResultRow extends StatelessWidget {
       required this.compact});
   final String name;
   final String avatarAsset;
+  final String? avatarUrl;
   final int points, rank;
   final bool winner, local, last, compact;
   @override
@@ -426,7 +450,12 @@ class _ResultRow extends StatelessWidget {
                     CircleAvatar(
                         radius: 15,
                         backgroundColor: const Color(0xFFB7B5A1),
-                        backgroundImage: AssetImage(avatarAsset)),
+                        child: ClipOval(
+                            child: SizedBox.expand(
+                                child: PlayerPhoto(
+                                    url: avatarUrl,
+                                    fallbackAsset:
+                                        local ? null : avatarAsset)))),
                     Positioned(
                         right: -1,
                         bottom: -1,

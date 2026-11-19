@@ -34,7 +34,8 @@ void main() {
           findsOneWidget);
       await tester.tap(find.text('Find friends'));
       await tester.pump();
-      expect(find.widgetWithText(TextField, 'Friend share code'), findsOneWidget);
+      expect(
+          find.widgetWithText(TextField, 'Friend share code'), findsOneWidget);
       expect(find.text('FRIENDS'), findsOneWidget);
       final halves = find.byType(GlassPanel);
       expect(halves, findsNWidgets(2));

@@ -65,7 +65,7 @@ class _RankRow extends StatelessWidget {
         child: Row(children: [
           Expanded(
             child: Text(
-              '${entry.name}  •  ${entry.gamesWon} WINS  •  ${entry.totalScore} PTS',
+              '${entry.name}${entry.level == null ? '' : ' • ${entry.level!.name}'}  •  ${entry.gamesWon} WINS  •  ${entry.totalScore} PTS',
               style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w800,

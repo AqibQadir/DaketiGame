@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:daketi_phase1_modular/core/widgets/game_button.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -29,6 +30,7 @@ class _Storage extends AuthTokenStorage {
 }
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   testWidgets('failed login offers recovery and sends the entered email once',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(844, 390));

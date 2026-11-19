@@ -74,6 +74,7 @@ class GameSocketService {
       'turn_ended',
       'ai_action',
       'game_over',
+      'guest_balance',
       'player_disconnected',
       'chat_message',
       'chat_history',
@@ -109,11 +110,15 @@ class GameSocketService {
     required String playerName,
     String? token,
     String? reconnectToken,
+    String? guestId,
   }) {
     return _emitWithAck('join_game', {
       'gameId': gameId,
       'playerName': playerName,
-      if (token != null && token.isNotEmpty) 'token': token,
+      if (token != null && token.isNotEmpty)
+        'token': token
+      else if (guestId != null && guestId.isNotEmpty)
+        'guestId': guestId,
       if (reconnectToken != null && reconnectToken.isNotEmpty)
         'reconnectToken': reconnectToken,
     });

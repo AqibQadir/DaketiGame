@@ -14,6 +14,7 @@ import '../../domain/models/daketi_game.dart';
 import '../controllers/game_controller.dart';
 import '../controllers/custom_room_details.dart';
 import '../../../tables/domain/table_match_selection.dart';
+import '../../../tables/domain/table_room.dart';
 
 class WaitingRoomScreen extends ConsumerStatefulWidget {
   const WaitingRoomScreen({super.key});
@@ -78,6 +79,8 @@ class _WaitingRoomScreenState extends ConsumerState<WaitingRoomScreen> {
     final isFull = capacity > 0 && playerCount == capacity;
     return Scaffold(
       body: GameBackground(
+        imageAsset: (TableRoomDetails.forCity(game?.city) ?? roomDetails?.city)
+            ?.tableAsset(advanced: const ['platinum', 'diamond'].contains(game?.stage)),
         child: SafeArea(
           child: Stack(
             children: [
