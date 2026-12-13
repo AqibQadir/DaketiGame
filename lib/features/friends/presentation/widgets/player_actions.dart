@@ -58,7 +58,7 @@ Future<void> showPlayerActions(
         message = await controller.add(player.id);
         break;
       case 'accept':
-        await controller.accept(relationship.requestId!);
+        await controller.accept(relationship.requestId!, playerId: player.id);
         message = 'You are now friends';
         break;
       case 'cancel':

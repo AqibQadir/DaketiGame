@@ -47,6 +47,8 @@ import '../../features/friends/presentation/friends_screen.dart';
 import 'app_routes.dart';
 import 'fixed_background_page_route.dart';
 import 'game_popup_route.dart';
+import '../widgets/daketi_logo.dart';
+import '../widgets/game_viewport.dart';
 
 class AppRouter {
   AppRouter._();
@@ -73,16 +75,30 @@ class AppRouter {
           (settings.name == AppRoutes.gameTutorial &&
               (settings.arguments == null ||
                   settings.arguments == AppRoutes.welcome));
+      final hasOwnLogo = {
+        AppRoutes.splash, AppRoutes.welcome, AppRoutes.login, AppRoutes.signup,
+        AppRoutes.guestName, AppRoutes.waitlist, AppRoutes.home,
+        AppRoutes.tables, AppRoutes.tableRoom, AppRoutes.game,
+      }.contains(settings.name);
+      final pageChild = hasOwnLogo ? child : Stack(children: [
+        Positioned.fill(child: child),
+        const Positioned.fill(child: IgnorePointer(child: GameViewport(
+          child: Stack(children: [Positioned(left: 16, top: 12,
+            child: DaketiLogo(width: 116, height: 45))]),
+        ))),
+      ]);
       return mainPage
           ? FixedBackgroundPageRoute<dynamic>(
-              settings: settings, builder: (_) => child)
+              settings: settings, builder: (_) => pageChild)
           : GamePopupRoute<dynamic>(
               settings: settings,
               child: child,
               backgroundAsset: settings.name == AppRoutes.guestOpponents &&
                       settings.arguments is TableMatchArguments
                   ? (settings.arguments! as TableMatchArguments)
-                      .selection.room.stageSceneAsset
+                      .selection
+                      .room
+                      .stageSceneAsset
                   : null,
               videoBackground: settings.name == AppRoutes.guestOpponents);
     }
@@ -182,12 +198,20 @@ class AppRouter {
       case AppRoutes.sideQuests:
         return page(const SideQuestsScreen());
       case AppRoutes.tables:
-        return page(const TablesScreen());
+        return page(TablesScreen(
+            offlinePlayerName: settings.arguments is OfflineCitySelection
+                ? (settings.arguments! as OfflineCitySelection).playerName
+                : null));
       case AppRoutes.tableRoom:
-        final room = settings.arguments is TableRoom
-            ? settings.arguments! as TableRoom
-            : TableRoom.oldLahore;
-        return page(TableRoomScreen(room: room));
+        final offlineRoom = settings.arguments is OfflineRoomSelection
+            ? settings.arguments! as OfflineRoomSelection
+            : null;
+        final room = offlineRoom?.room ??
+            (settings.arguments is TableRoom
+                ? settings.arguments! as TableRoom
+                : TableRoom.oldLahore);
+        return page(TableRoomScreen(
+            room: room, offlinePlayerName: offlineRoom?.playerName));
       case AppRoutes.multiplayer:
         final playerName =
             settings.arguments is String ? settings.arguments! as String : '';

@@ -37,7 +37,7 @@ void main() {
       await tester.pumpAndSettle();
       final cards =
           tester.widgetList<TableCard>(find.byType(TableCard)).toList();
-      expect(cards.first.title, 'MULTIPLAYER');
+      expect(cards.first.title, 'APNA ADDA');
       expect(cards.first.showValues, isFalse);
       expect(tester.takeException(), isNull);
       final fixedCard = find.byKey(const ValueKey('multiplayer-card'));
@@ -51,11 +51,11 @@ void main() {
       final pageController = tester.widget<PageView>(pages).controller!;
       pageController.jumpToPage(7);
       await tester.pumpAndSettle();
-      expect(find.text('MULTIPLAYER'), findsOneWidget);
+      expect(find.text('APNA ADDA'), findsOneWidget);
       expect(tester.getRect(fixedCard), original);
       expect(find.ancestor(of: pages, matching: find.byType(ClipRect)),
           findsWidgets);
-      await tester.tap(find.text('MULTIPLAYER'));
+      await tester.tap(find.text('APNA ADDA'));
       await tester.pumpAndSettle();
       expect(name, 'Ali');
       expect(find.text('Multiplayer panel'), findsOneWidget);

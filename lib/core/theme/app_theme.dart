@@ -40,6 +40,8 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        showCloseIcon: true,
+        closeIconColor: AppColors.cream,
         backgroundColor: const Color(0xFF211810),
         contentTextStyle: const TextStyle(
           color: AppColors.cream,

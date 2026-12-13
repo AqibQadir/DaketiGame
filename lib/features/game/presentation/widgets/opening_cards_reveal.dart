@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/daketi_logo.dart';
 import '../../domain/models/daketi_game.dart';
 import '../../domain/models/game_card.dart';
 
@@ -8,10 +9,12 @@ class OpeningCardsReveal extends StatefulWidget {
       {super.key,
       required this.game,
       required this.cardBuilder,
+      this.starterAvatar,
       required this.onComplete});
   final DaketiGame game;
   final Widget Function(GameCard) cardBuilder;
   final VoidCallback onComplete;
+  final Widget? starterAvatar;
   @override
   State<OpeningCardsReveal> createState() => _OpeningCardsRevealState();
 }
@@ -47,9 +50,13 @@ class _OpeningCardsRevealState extends State<OpeningCardsReveal>
   }
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-      color: const Color(0xEB10100C),
-      child: Center(
+  Widget build(BuildContext context) => DecoratedBox(
+      decoration: const BoxDecoration(gradient: RadialGradient(
+        radius: 1.1, colors: [Color(0xE9352013), Color(0xF7080808)])),
+      child: Stack(children: [
+        const Positioned(left: 16, top: 12,
+          child: DaketiLogo(width: 116, height: 45)),
+        Center(
           child: AnimatedBuilder(
               animation: controller,
               builder: (context, child) {
@@ -66,10 +73,12 @@ class _OpeningCardsRevealState extends State<OpeningCardsReveal>
                       style: TextStyle(
                           fontFamily: 'Dirty Brush',
                           fontSize: 26,
-                          color: Color(0xFFFFC575))),
+                          color: Color(0xFFFF8500))),
                   Text(index == 0
                       ? 'Highest rank starts. Suits do not break ties.'
-                      : 'Tie break $index • tied players draw again'),
+                      : 'Tie break $index • tied players draw again',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 14),
                   if (opening.rounds.isNotEmpty)
                     _OpeningRound(
@@ -77,12 +86,17 @@ class _OpeningCardsRevealState extends State<OpeningCardsReveal>
                         round: index,
                         cardBuilder: widget.cardBuilder),
                   const SizedBox(height: 10),
+                  if (index == opening.rounds.length - 1 && widget.starterAvatar != null) ...[
+                    SizedBox(width: 42, height: 42, child: ClipOval(child: widget.starterAvatar!)),
+                    const SizedBox(height: 4),
+                  ],
                   if (index == opening.rounds.length - 1)
                     Text(
                         '${widget.game.playerById(opening.starterId)?.name ?? 'Starting player'} takes the first move',
-                        style: const TextStyle(color: Color(0xFFFFC575))),
+                        style: const TextStyle(color: Color(0xFFFF8500), fontFamily: 'Dirty Brush', fontSize: 18)),
                 ]);
-              })));
+              })),
+      ]));
 }
 
 class _OpeningRound extends StatelessWidget {
@@ -102,12 +116,13 @@ class _OpeningRound extends StatelessWidget {
                   width: 120,
                   child: Column(children: [
                     Text(game.playerById(entry.playerId)?.name ?? 'Player',
-                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 5),
                     Semantics(
                         label: 'Opening ${entry.card.id} rank ${entry.rank}',
                         child: cardBuilder(entry.card)),
-                    Text('Rank ${entry.rank}'),
+                    Text('RANK ${entry.rank}', style: const TextStyle(color: Color(0xFFFF8500), fontWeight: FontWeight.bold)),
                   ])),
           ]);
 }

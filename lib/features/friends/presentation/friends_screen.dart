@@ -144,9 +144,14 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen>
     final controller = ref.read(friendsProvider.notifier);
     final busy = _working || state.busy;
     Widget button(String text, Future<String?> Function() action) => TextButton(
-        onPressed: busy ? null : () => run(action), child: Text(text));
+        style: TextButton.styleFrom(foregroundColor: const Color(0xFFFF8500),
+          textStyle: const TextStyle(fontFamily: 'Dirty Brush', fontSize: 18)),
+        onPressed: busy ? null : () => run(action), child: Text(text.toUpperCase()));
     Widget player(SocialPlayer p, {List<Widget> actions = const []}) => Card(
         key: ValueKey(p.id),
+        color: const Color(0xFF211713),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6),
+          side: const BorderSide(color: Color(0xFF77533A))),
         child: Padding(
             padding: const EdgeInsets.all(8),
             child: Row(children: [
@@ -164,10 +169,10 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen>
                     Text(p.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                        style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
                     if (tab == FriendsTab.friends)
                       Text(_presence(state.presence[p.id]),
-                          style: const TextStyle(fontSize: 11)),
+                          style: const TextStyle(color: Color(0xFFFFB15D), fontSize: 11)),
                   ])),
               ...actions,
               if (tab != FriendsTab.blocked)
@@ -175,7 +180,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen>
                     tooltip: 'Player actions',
                     onPressed:
                         busy ? null : () => showPlayerActions(context, ref, p),
-                    icon: const Icon(Icons.more_vert)),
+                    icon: const Icon(Icons.more_vert, color: Color(0xFFFF8500))),
             ])));
     final content = Column(children: [
       Row(children: [
@@ -186,15 +191,13 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen>
               icon: const Icon(Icons.arrow_back)),
         const Expanded(
             child: Text('FRIENDS',
-                style: TextStyle(fontFamily: 'Dirty Brush', fontSize: 24))),
+                style: TextStyle(fontFamily: 'Dirty Brush', fontSize: 24, color: Color(0xFFFF8500)))),
         IconButton(
             tooltip: 'Refresh friends',
             onPressed: busy ? null : () => controller.reconnect(),
-            icon: const Icon(Icons.refresh)),
+            icon: const Icon(Icons.refresh, color: Color(0xFFFF8500))),
       ]),
-      SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: [
+      Row(children: [
             for (final entry in {
               FriendsTab.friends: 'My friends (${state.friends.length})',
               FriendsTab.find: 'Find friends',
@@ -203,13 +206,25 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen>
                   'Invitations (${state.invitations.where((i) => i.remaining > 0).length})',
               FriendsTab.blocked: 'Blocked',
             }.entries)
-              Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: ChoiceChip(
-                      label: Text(entry.value),
+              Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: ChoiceChip(
+                      showCheckmark: false,
+                      label: SizedBox(width: double.infinity, child: FittedBox(
+                        fit: BoxFit.scaleDown, child: Text.rich(TextSpan(children: [
+                          TextSpan(text: entry.value.toUpperCase().replaceFirst(RegExp(r' \([0-9]+\)$'), '')),
+                          if (RegExp(r' \([0-9]+\)$').firstMatch(entry.value) case final count?)
+                            TextSpan(text: count.group(0), style: const TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.bold)),
+                        ])))),
+                      labelStyle: const TextStyle(color: Colors.white, fontFamily: 'Dirty Brush', fontSize: 16),
+                      selectedColor: const Color(0xFF8A430E),
+                      backgroundColor: const Color(0xFF211713),
+                      side: BorderSide(color: tab == entry.key ? const Color(0xFFFF8500) : const Color(0xFF77533A)),
                       selected: tab == entry.key,
-                      onSelected: (_) => select(entry.key))),
-          ])),
+                      onSelected: (_) => select(entry.key)),
+                  )),
+          ]),
       if (state.loading) const LinearProgressIndicator(),
       if (state.error != null)
         Text(state.error!,
@@ -217,11 +232,11 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen>
             textAlign: TextAlign.center),
       Expanded(
           child: ListView(
-              padding: const EdgeInsets.only(top: 8, bottom: 16),
+              padding: const EdgeInsets.fromLTRB(2, 14, 2, 16),
               children: switch (tab) {
                 FriendsTab.friends => [
                     if (state.friends.isEmpty && !state.loading)
-                      const ListTile(title: Text('Your friend list is empty')),
+                      const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Text('YOUR FRIEND LIST IS EMPTY', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold))),
                     for (final p in state.friends)
                       player(p, actions: [
                         if (ref.watch(gameControllerProvider).game?.status ==
@@ -239,23 +254,29 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen>
                   ],
                 FriendsTab.find => [
                     const Text(
-                        'Find a friend using their 8 character share code.'),
+                        'FIND A FRIEND USING THEIR 8 CHARACTER SHARE CODE.',
+                        style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
                     if (state.code != null)
                       ListTile(
-                          title: Text('Your code: ${state.code}'),
+                          contentPadding: EdgeInsets.zero,
+                          title: Text('YOUR CODE: ${state.code}', style: const TextStyle(color: Color(0xFFFFB15D), fontSize: 14, fontWeight: FontWeight.bold)),
                           trailing: IconButton(
                               tooltip: 'Copy share code',
-                              icon: const Icon(Icons.copy),
+                              icon: const Icon(Icons.copy, color: Color(0xFFFF8500)),
                               onPressed: () => Clipboard.setData(
                                   ClipboardData(text: state.code!)))),
                     Row(children: [
                       Expanded(
                           child: TextField(
                               controller: search,
+                              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
                               textCapitalization: TextCapitalization.characters,
                               maxLength: 8,
                               decoration: const InputDecoration(
-                                  labelText: 'Friend share code',
+                                  labelText: 'FRIEND SHARE CODE',
+                                  labelStyle: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold),
+                                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFF77533A))),
+                                  focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFFF8500))),
                                   counterText: ''),
                               onSubmitted: (_) => run(() async {
                                     await controller.lookup(search.text);
@@ -273,7 +294,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen>
                               () => controller.add(state.found!.player.id)),
                           'request_received' => button('Accept', () async {
                               final id = state.found!.requestId;
-                              if (id != null) await controller.accept(id);
+                              if (id != null) await controller.accept(id, playerId: state.found!.player.id);
                               return 'You are now friends';
                             }),
                           'request_sent' => button('Cancel', () async {
@@ -290,11 +311,11 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen>
                   ],
                 FriendsTab.requests => [
                     if (state.incoming.isEmpty && state.outgoing.isEmpty)
-                      const ListTile(title: Text('No pending requests')),
+                      const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Text('NO PENDING REQUESTS', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold))),
                     for (final r in state.incoming)
                       player(r.player, actions: [
                         button('Accept', () async {
-                          await controller.accept(r.id);
+                          await controller.accept(r.id, playerId: r.player.id);
                           return 'You are now friends';
                         }),
                         button('Decline', () async {
@@ -314,7 +335,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen>
                 FriendsTab.invitations => [
                     if (!state.invitations.any((i) => i.remaining > 0) &&
                         !state.sentInvitations.any((i) => i.remaining > 0))
-                      const ListTile(title: Text('No live invitations')),
+                      const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Text('NO LIVE INVITATIONS', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold))),
                     for (final i
                         in state.invitations.where((i) => i.remaining > 0))
                       Card(
@@ -349,7 +370,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen>
                     const Text(
                         'Unblocking does not restore a friendship or invitation.'),
                     if (state.blocked.isEmpty)
-                      const ListTile(title: Text('No blocked players')),
+                      const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Text('NO BLOCKED PLAYERS', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold))),
                     for (final p in state.blocked)
                       player(p, actions: [
                         button('Unblock', () async {

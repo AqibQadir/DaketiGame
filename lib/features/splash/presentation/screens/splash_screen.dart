@@ -1,6 +1,8 @@
 import '../../../auth/data/guest_session_storage.dart';
 import '../../../auth/presentation/controllers/guest_name_provider.dart';
 import 'dart:async';
+import 'package:http/http.dart' as http;
+import '../../../../core/config/backend_config.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import '../../../../core/routes/app_routes.dart';
 import '../../../../core/widgets/game_background.dart';
 import '../../../legal/data/legal_acceptance_storage.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../tables/domain/table_match_selection.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -24,6 +27,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   bool _minimumDisplayElapsed = false;
   bool? _legalAccepted;
   bool _navigated = false;
+  bool? _serverReachable;
 
   @override
   void initState() {
@@ -35,6 +39,19 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       fireImmediately: true,
     );
     _loadStartupState();
+    _checkConnection();
+  }
+
+  Future<void> _checkConnection() async {
+    try {
+      await http
+          .get(Uri.parse('${BackendConfig.serverUrl}/api/levels'))
+          .timeout(const Duration(seconds: 4));
+      _serverReachable = true;
+    } catch (_) {
+      _serverReachable = false;
+    }
+    if (mounted) _tryNavigate();
   }
 
   Future<void> _loadStartupState() async {
@@ -57,18 +74,27 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     if (!mounted ||
         _navigated ||
         !_minimumDisplayElapsed ||
-        _legalAccepted == null) {
+        _legalAccepted == null ||
+        _serverReachable == null) {
       return;
     }
     final auth = ref.read(authControllerProvider);
-    if (auth.isRestoring) return;
+    final offline = _legalAccepted! && _serverReachable == false;
+    // Offline practice does not depend on a restored online session.
+    if (auth.isRestoring && !offline && _legalAccepted!) return;
     _navigated = true;
     final route = _legalAccepted! == false
         ? AppRoutes.terms
-        : (auth.isAuthenticated || ref.read(guestNameProvider) != null)
-            ? AppRoutes.home
-            : AppRoutes.welcome;
-    Navigator.pushReplacementNamed(context, route);
+        : offline
+            ? AppRoutes.tables
+            : (auth.isAuthenticated || ref.read(guestNameProvider) != null)
+                ? AppRoutes.home
+                : AppRoutes.welcome;
+    Navigator.pushReplacementNamed(context, route,
+        arguments: offline
+            ? OfflineCitySelection(
+                auth.user?.name ?? ref.read(guestNameProvider) ?? 'Player')
+            : null);
   }
 
   @override

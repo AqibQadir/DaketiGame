@@ -11,7 +11,9 @@ class FocusedCardCarousel extends StatefulWidget {
       required this.label,
       this.visibleCards,
       this.looping = true,
-      this.leadingCard});
+      this.leadingCard,
+      this.initialIndex = 0,
+      this.selectedItem});
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
   final Key pageKey;
@@ -19,6 +21,8 @@ class FocusedCardCarousel extends StatefulWidget {
   final int? visibleCards;
   final bool looping;
   final Widget? leadingCard;
+  final int initialIndex;
+  final int? selectedItem;
 
   @override
   State<FocusedCardCarousel> createState() => _FocusedCardCarouselState();
@@ -38,13 +42,15 @@ class _FocusedCardCarouselState extends State<FocusedCardCarousel> {
   @override
   void initState() {
     super.initState();
+    _selected = widget.initialIndex.clamp(0, _positions - 1);
     _controller = _newController();
   }
 
   PageController _newController() => PageController(
         viewportFraction:
             widget.visibleCards == null ? .23 : 1 / widget.visibleCards!,
-        initialPage: widget.looping ? widget.itemCount * 1000 : 0,
+        initialPage:
+            widget.looping ? widget.itemCount * 1000 + _selected : _selected,
       );
 
   @override
@@ -56,6 +62,12 @@ class _FocusedCardCarouselState extends State<FocusedCardCarousel> {
       _controller.dispose();
       _controller = _newController();
       _selected = 0;
+    } else if (oldWidget.initialIndex != widget.initialIndex) {
+      _selected = widget.initialIndex.clamp(0, _positions - 1);
+      if (_controller.hasClients) {
+        _controller.jumpToPage(
+            widget.looping ? widget.itemCount * 1000 + _selected : _selected);
+      }
     }
   }
 
@@ -95,7 +107,7 @@ class _FocusedCardCarouselState extends State<FocusedCardCarousel> {
                 _controller.hasClients && _controller.position.haveDimensions
                     ? _controller.page ?? 0
                     : _controller.initialPage.toDouble();
-            final focus = page + _focusOffset;
+            final focus = widget.selectedItem?.toDouble() ?? page + _focusOffset;
             final distance = (focus - index).abs().clamp(0.0, 1.0);
             return Transform(
               key:
@@ -125,19 +137,18 @@ class _FocusedCardCarouselState extends State<FocusedCardCarousel> {
                               child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 6, vertical: 4),
-                                  child: Transform.scale(
-                                      scaleX: .96,
-                                      scaleY: .90,
-                                      child: widget.leadingCard))),
+                                  child: widget.leadingCard)),
                           Expanded(child: ClipRect(child: _pages())),
                         ]))),
         SizedBox(
             height: 24,
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(widget.label.toUpperCase(),
-                  style:
-                      const TextStyle(fontSize: 10, color: Color(0xFFE9D1A0))),
-              const SizedBox(width: 8),
+              if (widget.label != 'Cities') ...[
+                Text(widget.label.toUpperCase(),
+                    style: const TextStyle(
+                        fontSize: 10, color: Color(0xFFE9D1A0))),
+                const SizedBox(width: 8),
+              ],
               for (var i = 0; i < _positions; i++)
                 Semantics(
                     button: true,
@@ -160,10 +171,12 @@ class _FocusedCardCarouselState extends State<FocusedCardCarousel> {
                                             : Colors.white54,
                                         borderRadius:
                                             BorderRadius.circular(5))))))),
-              const SizedBox(width: 8),
-              Text('${_selected + 1} / $_positions',
-                  style:
-                      const TextStyle(fontSize: 10, color: Color(0xFFE9D1A0))),
+              if (widget.label != 'Cities') ...[
+                const SizedBox(width: 8),
+                Text('${_selected + 1} / $_positions',
+                    style: const TextStyle(
+                        fontSize: 10, color: Color(0xFFE9D1A0))),
+              ],
             ])),
       ]);
 }

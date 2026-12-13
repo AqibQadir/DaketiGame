@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:http/http.dart' as http;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/data/auth_rest_client.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
@@ -12,11 +14,13 @@ class AccessState {
       {this.loading = false,
       this.waitlist,
       this.referrals = const [],
+      this.connectionFailed = false,
       this.error});
   final bool loading;
   final WaitlistStatus? waitlist;
   final List<ReferralPerson> referrals;
   final String? error;
+  final bool connectionFailed;
 }
 
 final accessControllerProvider =
@@ -62,6 +66,9 @@ class AccessController extends StateNotifier<AccessState> {
         state = AccessState(
             waitlist: state.waitlist,
             referrals: state.referrals,
+            connectionFailed: error is SocketException ||
+                error is TimeoutException ||
+                error is http.ClientException,
             error: error is GameApiException
                 ? error.message
                 : 'Unable to refresh access. Check your connection and retry.');

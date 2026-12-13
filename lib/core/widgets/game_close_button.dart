@@ -16,9 +16,10 @@ class GameCloseButton extends StatelessWidget {
       button: true,
       label: 'Close',
       child: Material(
-        color: Colors.transparent,
+        color: const Color(0xFF30251B),
+        shape: const CircleBorder(),
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(size / 2),
           onTap: onTap,
           child: SizedBox(
             width: size,
@@ -27,7 +28,7 @@ class GameCloseButton extends StatelessWidget {
               child: Icon(
                 Icons.close_rounded,
                 size: size * .46,
-                color: const Color(0xFFFFF1D1),
+                color: const Color(0xFFFFD699),
                 shadows: const [
                   Shadow(color: Color(0xFFFF8500), blurRadius: 7),
                   Shadow(color: Colors.black, blurRadius: 2),

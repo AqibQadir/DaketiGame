@@ -321,10 +321,10 @@ class FriendsController extends StateNotifier<SocialState> {
           if (mounted) {
             state = state.copyWith(found: PlayerRelationship.fromJson(status));
           }
-        } on GameApiException catch (e) {
-          if (mounted && (e.statusCode == 404 || e.code == 'BLOCKED_BY_YOU')) {
-            state = state.copyWith(found: null);
-          }
+        } catch (_) {
+          // The mutation already succeeded; a failed follow-up lookup must not
+          // present a successful acceptance as a failed request.
+          if (mounted) state = state.copyWith(found: null);
         }
       }
       return result;
@@ -345,9 +345,23 @@ class FriendsController extends StateNotifier<SocialState> {
                 : 'Request sent';
   }
 
-  Future<void> accept(String id) async {
-    await _mutate(
-        'POST', '/api/friends/requests/${Uri.encodeComponent(id)}/accept');
+  Future<void> accept(String id, {String? playerId}) async {
+    try {
+      await _mutate(
+          'POST', '/api/friends/requests/${Uri.encodeComponent(id)}/accept');
+    } on GameApiException catch (error) {
+      // A request may have been accepted or withdrawn on another device.
+      // Refresh the list and only report success if the server confirms it.
+      await refresh();
+      if (playerId != null && mounted) {
+        if (state.friends.any((player) => player.id == playerId)) return;
+        try {
+          final current = await relationship(playerId);
+          if (current['status'] == 'friends') return;
+        } catch (_) {}
+      }
+      throw error;
+    }
   }
 
   Future<void> dismissRequest(String id) async {

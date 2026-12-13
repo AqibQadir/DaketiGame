@@ -43,20 +43,11 @@ class GameStyledDialog extends StatelessWidget {
   Widget _action(Widget action) {
     if (action is! ButtonStyleButton || action.child is! Text) return action;
     final text = (action.child! as Text).data ?? '';
-    final destructive = [
-      'YES',
-      'LEAVE MATCH',
-      'SKIP',
-      'DISCARD',
-      'DELETE',
-      'LOGOUT'
-    ].contains(text.toUpperCase());
     return GameButton(
         text: text,
         onTap: action.onPressed,
         width: text.length > 15 ? 155 : 120,
-        fontSize: 16,
-        backgroundTint: destructive ? const Color(0xFFBC201B) : null);
+        fontSize: 16);
   }
 
   @override
@@ -89,7 +80,7 @@ class GameStyledDialog extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(22),
                       border:
-                          Border.all(color: const Color(0xFF77746A), width: .8),
+                          Border.all(color: const Color(0xFFFF8500), width: .8),
                       gradient: const LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
@@ -141,6 +132,7 @@ class GameStyledDialog extends StatelessWidget {
                 right: 0,
                 child: IconButton(
                   tooltip: 'Close dialog',
+                  style: IconButton.styleFrom(backgroundColor: const Color(0xFF30251B), foregroundColor: const Color(0xFFFFD699)),
                   onPressed: close,
                   icon: const Icon(Icons.close_rounded,
                       color: Color(0xFFFFD699), size: 20),

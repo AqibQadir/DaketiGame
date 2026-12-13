@@ -28,31 +28,28 @@ void main() {
           child: const MaterialApp(
               home: MultiplayerScreen(initialPlayerName: 'Guest'))));
       await tester.pump();
-      expect(
-          find.descendant(
-              of: find.byType(RoomCodeInput), matching: find.byType(TextField)),
-          findsOneWidget);
-      await tester.tap(find.text('Find friends'));
+      expect(find.byType(GlassPanel), findsOneWidget);
+      await tester.tap(find.text('CREATE ROOM'));
       await tester.pump();
-      expect(
-          find.widgetWithText(TextField, 'Friend share code'), findsOneWidget);
-      expect(find.text('FRIENDS'), findsOneWidget);
-      final halves = find.byType(GlassPanel);
-      expect(halves, findsNWidgets(2));
-      expect(tester.getRect(halves.first).width,
-          closeTo(tester.getRect(halves.last).width, .01));
-      expect(find.text('Player name'), findsNothing);
-      expect(find.byType(TextFormField), findsOneWidget);
-      expect(find.text('Select room location'), findsOneWidget);
+      expect(find.byType(VerticalDivider), findsOneWidget);
+      expect(find.text('SELECT LOCATION'), findsOneWidget);
       for (final count in [2, 3, 4]) {
-        await tester.ensureVisible(find.text('$count PLAYERS'));
-        await tester.tap(find.text('$count PLAYERS'));
+        await tester.tap(find.widgetWithText(ChoiceChip, '$count'));
         await tester.pump();
       }
-      await tester.ensureVisible(find.text('Requests (0)'));
-      await tester.tap(find.text('Requests (0)'));
+      await tester.tap(find.text('JOIN WITH CODE'));
       await tester.pumpAndSettle();
-      expect(find.text('No pending requests'), findsOneWidget);
+      expect(find.byType(RoomCodeInput), findsOneWidget);
+      await tester.tap(find.byTooltip('Close dialog'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('FRIENDS'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(ChoiceChip).at(1));
+      await tester.pump();
+      expect(find.widgetWithText(TextField, 'FRIEND SHARE CODE'), findsOneWidget);
+      await tester.tap(find.byType(ChoiceChip).at(2)); 
+      await tester.pumpAndSettle();
+      expect(find.text('NO PENDING REQUESTS'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     }

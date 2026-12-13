@@ -53,6 +53,7 @@ void main() {
         child: const GameResultsScreen()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Old game'), findsOneWidget);
     expect(find.byType(WinnerNoteRain), findsOneWidget);
     await tester.tap(find.byTooltip('Close popup'));
     await tester.pumpAndSettle();
@@ -91,7 +92,7 @@ void main() {
             expect(assets, contains(asset.assetName));
           }
         }
-        for (final label in ['REPLAY', 'HOME']) {
+        for (final label in ['REPLAY', 'WALLET']) {
           expect(find.text(label).hitTestable(), findsOneWidget);
           final rect = tester.getRect(find.text(label));
           expect(rect.bottom, lessThan(size.height));

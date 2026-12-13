@@ -1,4 +1,6 @@
 import '../../domain/models/daketi_game.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MatchPlayerIdentity {
   const MatchPlayerIdentity(this.name, this.avatarAsset);
@@ -40,6 +42,15 @@ const _botRoster = <MatchPlayerIdentity>[
   MatchPlayerIdentity('Zoya', 'assets/images/players/ai/zoya.jpg'),
 ];
 
+final soloPortraitSeedProvider = FutureProvider.family<int?, String>((ref, gameId) async {
+  final prefs = await SharedPreferences.getInstance();
+  return prefs.getInt('solo_portraits_$gameId');
+});
+
+List<MatchPlayerIdentity> soloPortraits(int seed) => [
+  for (var i = 0; i < 3; i++) _botRoster[(seed + i) % _botRoster.length],
+];
+
 const _cityProfileNames = [
   'Ahad',
   'Arham',
@@ -76,7 +87,7 @@ int _stableIdentitySeed(String value) {
 /// The same seat assignment is used by the board and results, before ranking.
 Map<String, MatchPlayerIdentity> matchPlayerIdentities(
     DaketiGame game, String? localPlayerId, String matchId,
-    {String? city}) {
+    {String? city, int? soloSeed}) {
   final localIndex = game.players.indexWhere((p) => p.id == localPlayerId);
   final opponents = localIndex < 0
       ? game.players.where((p) => p.id != localPlayerId).toList()
@@ -95,6 +106,12 @@ Map<String, MatchPlayerIdentity> matchPlayerIdentities(
           (i) => MatchPlayerIdentity(_cityProfileNames[i],
               'assets/images/players/cities/$profileCity/${(i + 1).toString().padLeft(2, '0')}.jpg'))
       : _botRoster;
+  if (soloSeed != null) {
+    return {
+      for (final entry in seats.indexed)
+        if (entry.$2.isAi) entry.$2.id: soloPortraits(soloSeed)[entry.$1 % 3],
+    };
+  }
   final seed = _stableIdentitySeed(matchId);
   final step = 1 + (seed ~/ 5) % 4;
   return {

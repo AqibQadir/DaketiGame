@@ -111,9 +111,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             ),
             Positioned(
               top: 210,
-              left: 176,
-              right: 76,
-              child: Row(children: [
+              left: 0,
+              right: 0,
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 _signupField(
                   hint: 'Email',
                   controller: emailController,

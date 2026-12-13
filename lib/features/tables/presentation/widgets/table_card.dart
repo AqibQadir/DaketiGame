@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -26,6 +27,8 @@ class TableCard extends StatelessWidget {
     this.centerGraphic,
     this.backgroundColor,
     this.onLockedTap,
+    this.homeStyle = false,
+    this.guestLocked = false,
   });
   final String title, subtitle, buyIn, reward, badge;
   final VoidCallback onTap;
@@ -41,11 +44,13 @@ class TableCard extends StatelessWidget {
   final IconData? centerIcon;
   final Widget? centerGraphic;
   final Color? backgroundColor;
+  final bool homeStyle;
+  final bool guestLocked;
 
   @override
   Widget build(BuildContext context) {
     final highlighted =
-        CardCarouselSelection.of(context) && !locked && !disabled;
+        CardCarouselSelection.of(context) && !disabled;
     final frame = highlighted ? AppColors.orange : const Color(0xFF77736A);
     final card = Container(
       height: 226,
@@ -67,12 +72,14 @@ class TableCard extends StatelessWidget {
           if (backgroundColor != null)
             ColoredBox(color: backgroundColor!)
           else
-            Image.asset(
+            ImageFiltered(
+              imageFilter: ui.ImageFilter.blur(sigmaX: guestLocked ? 1.8 : 0, sigmaY: guestLocked ? 1.8 : 0),
+              child: Image.asset(
               imageAsset ?? AppAssets.chaiHotelBackground,
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) =>
                   Image.asset(AppAssets.chaiHotelBackground, fit: BoxFit.cover),
-            ),
+            )),
           if (backgroundColor == null)
             const DecoratedBox(
                 decoration: BoxDecoration(
@@ -86,28 +93,42 @@ class TableCard extends StatelessWidget {
                 ],
               ),
             )),
+          if (homeStyle)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: frame.withValues(alpha: .65)),
+                    borderRadius: BorderRadius.circular(1),
+                  ),
+                ),
+              ),
+            ),
           Positioned(
-            top: title.contains('\n') ? 30 : 33,
+            top: homeStyle ? 13 : (title.contains('\n') ? 30 : 33),
             left: 5,
             right: 5,
             child: Column(children: [
               Text(title,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontFamily: 'Dirty Brush',
-                      fontSize: 18,
+                      fontSize: homeStyle ? 22 : 18,
                       height: 1.02,
-                      color: Colors.white)),
+                      color: highlighted ? AppColors.orange : Colors.white)),
               const SizedBox(height: 5),
               FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(subtitle,
+                child: Text(homeStyle ? subtitle.toUpperCase() : subtitle,
                     maxLines: 1,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 10, color: Colors.white)),
+                    style: TextStyle(
+                        fontSize: homeStyle ? 11 : 10, color: Colors.white)),
               ),
             ]),
           ),
+          if (guestLocked)
+            const Center(child: Icon(Icons.lock_rounded, key: ValueKey('guest-multiplayer-lock'), size: 42, color: Color(0xFFFF8500))),
           if (centerGraphic != null) Center(child: centerGraphic),
           if (centerIcon != null && centerGraphic == null)
             Center(
@@ -115,7 +136,11 @@ class TableCard extends StatelessWidget {
                     Icon(centerIcon, size: 58, color: const Color(0xFFFFD790))),
           if (showValues)
             Positioned(
-              bottom: wholeCardClickable ? 24 : 54,
+              bottom: homeStyle && highlighted
+                  ? 43
+                  : wholeCardClickable
+                      ? 24
+                      : 54,
               left: 8,
               right: 8,
               child: Row(children: [
@@ -124,12 +149,14 @@ class TableCard extends StatelessWidget {
                         label: buyInLabel,
                         icon: Icons.monetization_on_outlined,
                         value: buyIn)),
-                Container(width: 1, height: 30, color: Colors.white54),
-                Expanded(
-                    child: _Value(
-                        label: rewardLabel,
-                        icon: Icons.handshake,
-                        value: reward)),
+                if (rewardLabel.isNotEmpty || reward.isNotEmpty) ...[
+                  Container(width: 1, height: 30, color: Colors.white54),
+                  Expanded(
+                      child: _Value(
+                          label: rewardLabel,
+                          icon: Icons.style_outlined,
+                          value: reward)),
+                ],
               ]),
             ),
           if (!wholeCardClickable)
@@ -149,6 +176,20 @@ class TableCard extends StatelessWidget {
                             : AppAssets.actionButtonBrush,
                         onTap: onTap,
                       ))),
+            ),
+          if (homeStyle && highlighted && wholeCardClickable && centerGraphic == null)
+            Positioned(
+              bottom: 6,
+              left: 20,
+              right: 20,
+              child: Center(
+                  child: IgnorePointer(
+                      child: GameButton(
+                text: 'Khelo!',
+                width: 105,
+                fontSize: 14,
+                onTap: onTap,
+              ))),
             ),
           if (locked || disabled) ...[
             const Positioned.fill(
@@ -190,8 +231,15 @@ class _Value extends StatelessWidget {
   final IconData icon;
   @override
   Widget build(BuildContext context) => Column(children: [
-        Text(label,
-            style: const TextStyle(fontSize: 10, color: Colors.white60)),
+        SizedBox(
+          height: 14,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label,
+                maxLines: 1,
+                style: const TextStyle(fontSize: 9, color: Colors.white70)),
+          ),
+        ),
         const SizedBox(height: 2),
         FittedBox(
             fit: BoxFit.scaleDown,

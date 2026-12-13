@@ -355,12 +355,12 @@ void main() {
           child: const MaterialApp(
               home: FriendsScreen(initialTab: FriendsTab.find))));
       await tester.pumpAndSettle();
-      expect(find.text('Your code: ABCD2345'), findsOneWidget);
+      expect(find.text('YOUR CODE: ABCD2345'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'ZZZZ2345');
-      await tester.tap(find.text('Find'));
+      await tester.tap(find.text('FIND'));
       await tester.pumpAndSettle();
       expect(find.text('Ali'), findsOneWidget);
-      await tester.tap(find.text('Add friend'));
+      await tester.tap(find.text('ADD FRIEND'));
       await tester.pumpAndSettle();
       expect(find.text('Request sent'), findsOneWidget);
       expect(tester.takeException(), isNull);

@@ -8,6 +8,7 @@ class GameDialogTitle extends StatelessWidget {
         Expanded(child: Text(title)),
         IconButton(
             tooltip: 'Close dialog',
+                  style: IconButton.styleFrom(backgroundColor: const Color(0xFF30251B), foregroundColor: const Color(0xFFFFD699)),
             onPressed: () => Navigator.pop(context),
             icon: const Icon(Icons.close_rounded)),
       ]);

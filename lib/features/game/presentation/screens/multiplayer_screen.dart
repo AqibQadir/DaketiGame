@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/routes/app_routes.dart';
 import '../../../../core/widgets/game_background.dart';
 import '../../../../core/widgets/game_alert.dart';
+import '../../../../core/widgets/game_styled_dialog.dart';
 import '../../../../core/widgets/game_button.dart';
 import '../../../../core/widgets/game_close_button.dart';
 import '../../../../core/widgets/glass_panel.dart';
@@ -40,6 +41,7 @@ class _MultiplayerScreenState extends ConsumerState<MultiplayerScreen> {
   TableRoom? roomCity;
   int maxPlayers = 4;
   String stageId = 'silver';
+  bool showRooms = false;
 
   String get playerName => (ref.read(authControllerProvider).user?.name ??
           (widget.initialPlayerName.trim().isNotEmpty
@@ -191,237 +193,165 @@ class _MultiplayerScreenState extends ConsumerState<MultiplayerScreen> {
     showGameAlert(context, value);
   }
 
+  void _showJoin(bool loading) => showDialog<void>(
+        context: Navigator.of(context, rootNavigator: true).context,
+        builder: (dialogContext) => GameStyledDialog(
+          title: const Text('JOIN WITH CODE'),
+          content: RoomCodeInput(controller: codeController, enabled: !loading),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('CANCEL')),
+            TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  joinRoom();
+                },
+                child: const Text('JOIN ROOM'))
+          ],
+        ),
+      );
+
+  Widget _heading(String text) => Text(text,
+      style: const TextStyle(
+          fontFamily: 'Dirty Brush', fontSize: 20, color: Color(0xFFFF8500)));
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
-    if (auth.isRestoring) {
+    if (auth.isRestoring)
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
     if (!auth.isAuthenticated) return const AccountRequiredScreen();
+    final progression = ref.watch(cityProgressionProvider);
+    final progress = progression.asData?.value;
+    final city = progress?.city(roomCity?.artwork ?? '');
+    final selectedStage = city?.stage(stageId);
+    final canCreate = selectedStage != null &&
+        selectedStage.unlocked &&
+        (progress?.available ?? 0) >= selectedStage.stake;
+    final loading = ref.watch(gameControllerProvider).isLoading;
     final accountId = auth.user?.id;
     final setups = accountId == null
         ? null
         : ref.watch(savedRoomSetupsProvider(accountId));
-    final progression = ref.watch(cityProgressionProvider);
-    final city = progression.asData?.value.city(roomCity?.artwork ?? '');
-    final selectedStage = city?.stage(stageId);
-    final canCreate = selectedStage != null &&
-        selectedStage.unlocked &&
-        (progression.asData?.value.available ?? 0) >= selectedStage.stake;
-    final loading = ref.watch(gameControllerProvider).isLoading;
+
     return Scaffold(
-      body: GameBackground(
-        child: GameViewport(
-          child: Stack(children: [
-            Positioned(
-                left: 12,
-                top: 10,
-                child: GameCloseButton(onTap: Navigator.of(context).pop)),
-            const Positioned(
-                left: 62,
-                top: 18,
-                child: Text('FRIENDS & CUSTOM ROOM',
-                    style: TextStyle(
-                        fontFamily: 'Dirty Brush',
-                        fontSize: 24,
-                        color: Colors.white))),
-            Positioned(
-              left: 10,
-              right: 10,
-              top: 54,
-              bottom: 10,
-              child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                        child: GlassPanel(
-                      padding: const EdgeInsets.all(12),
-                      child: SingleChildScrollView(
-                          child: Form(
-                              key: roomForm,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(children: [
-                                    const Expanded(
-                                        child: Text('CUSTOM ROOM',
-                                            style: TextStyle(
-                                                fontFamily: 'Dirty Brush',
-                                                fontSize: 24,
-                                                color: Color(0xFFFFA340)))),
-                                    GameButton(
-                                        text: 'Create room',
-                                        isLoading: loading,
-                                        width: 126,
-                                        fontSize: 14,
-                                        onTap: loading || !canCreate
-                                            ? null
-                                            : createRoom),
-                                  ]),
-                                  const SizedBox(height: 12),
-                                  if (setups != null)
-                                    setups.when(
-                                      loading: () => const SizedBox.shrink(),
-                                      error: (_, __) => TextButton(
-                                          onPressed: () => ref.invalidate(
-                                              savedRoomSetupsProvider(
-                                                  accountId!)),
-                                          child:
-                                              const Text('Retry saved setups')),
-                                      data: (rooms) => rooms.isEmpty
-                                          ? const SizedBox.shrink()
-                                          : ExpansionTile(
-                                              tilePadding: EdgeInsets.zero,
-                                              title: Text(
-                                                  'Saved setups (${rooms.length})',
-                                                  style: const TextStyle(
-                                                      fontSize: 13,
-                                                      color:
-                                                          Color(0xFFFFC16B))),
-                                              subtitle: const Text(
-                                                  'Load a setup to create a fresh room',
-                                                  style:
-                                                      TextStyle(fontSize: 10)),
-                                              children: [
-                                                  for (final setup in rooms)
-                                                    ListTile(
-                                                      dense: true,
-                                                      contentPadding:
-                                                          EdgeInsets.zero,
-                                                      title: Text(setup.name,
-                                                          style:
-                                                              const TextStyle(
-                                                                  fontSize:
-                                                                      13)),
-                                                      subtitle: Text(
-                                                          '${setup.city.cityName} • ${setup.stage.toUpperCase()} • ${setup.players} players',
-                                                          style:
-                                                              const TextStyle(
-                                                                  fontSize:
-                                                                      10)),
-                                                      onTap: loading ||
-                                                              _savingSetup
-                                                          ? null
-                                                          : () => setState(() {
-                                                                roomNameController
-                                                                        .text =
-                                                                    setup.name;
-                                                                roomCity =
-                                                                    setup.city;
-                                                                stageId =
-                                                                    setup.stage;
-                                                                maxPlayers =
-                                                                    setup
-                                                                        .players;
-                                                              }),
-                                                      trailing: IconButton(
-                                                          tooltip:
-                                                              'Delete saved setup',
-                                                          onPressed: loading ||
-                                                                  _savingSetup
-                                                              ? null
-                                                              : () =>
-                                                                  deleteSetup(
-                                                                      accountId!,
-                                                                      setup),
-                                                          icon: const Icon(
-                                                              Icons
-                                                                  .delete_outline,
-                                                              size: 18)),
-                                                    ),
-                                                ]),
-                                    ),
-                                  TextFormField(
-                                    controller: roomNameController,
+        body: GameBackground(
+            child: GameViewport(
+                child: Stack(children: [
+      Positioned(
+          left: 12,
+          top: 10,
+          child: GameCloseButton(onTap: Navigator.of(context).pop)),
+      Positioned(
+          right: 22,
+          top: 14,
+          child: Row(children: [
+            Text.rich(TextSpan(
+              style: const TextStyle(color: Color(0xFFFF8500)),
+              children: [
+                TextSpan(text: '${progress?.available ?? 0} ', style: const TextStyle(fontWeight: FontWeight.bold)),
+                const TextSpan(text: 'COINS', style: TextStyle(fontFamily: 'Dirty Brush', fontSize: 19)),
+              ],
+            )),
+            const SizedBox(width: 18),
+            TextButton(
+                style: TextButton.styleFrom(foregroundColor: const Color(0xFFFF8500), textStyle: const TextStyle(fontFamily: 'Dirty Brush', fontSize: 19)),
+                onPressed: () => setState(() => showRooms = !showRooms),
+                child: Text(showRooms ? 'FRIENDS' : 'CREATE ROOM')), 
+            TextButton(
+                style: TextButton.styleFrom(foregroundColor: const Color(0xFFFF8500), textStyle: const TextStyle(fontFamily: 'Dirty Brush', fontSize: 19)),
+                onPressed: () => _showJoin(loading),
+                child: const Text('JOIN WITH CODE')),
+          ])),
+      Positioned(
+        left: 34,
+        right: 34,
+        top: 58,
+        bottom: 12,
+        child: !showRooms
+          ? GlassPanel(width: 776, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              child: const FriendsScreen(embedded: true))
+          : GlassPanel(
+            width: 776,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            child: Form(
+                key: roomForm,
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                          flex: 6,
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _heading('SELECT LOCATION'),
+                                const SizedBox(height: 6),
+                                RoomCityPicker(
+                                    selected: roomCity,
                                     enabled: !loading,
-                                    maxLength: 40,
-                                    textCapitalization:
-                                        TextCapitalization.words,
-                                    style: const TextStyle(fontSize: 13),
-                                    decoration: InputDecoration(
-                                      labelText: 'Room name',
-                                      hintText:
-                                          'e.g. Friday night with friends',
-                                      counterText: '',
-                                      prefixIcon: const Icon(
-                                          Icons.edit_outlined,
-                                          size: 18),
-                                      filled: true,
-                                      fillColor: Colors.black26,
-                                      isDense: true,
-                                      border: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(10)),
-                                    ),
-                                    validator: (value) =>
-                                        value == null || value.trim().isEmpty
-                                            ? 'Enter a room name.'
-                                            : null,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Row(children: [
-                                    const Icon(Icons.location_on_outlined,
-                                        size: 16, color: Color(0xFFFFA340)),
-                                    const SizedBox(width: 5),
-                                    Expanded(
-                                        child: Text(
-                                            roomCity == null
-                                                ? 'Select room location'
-                                                : roomCity!.cityName,
+                                    onChanged: (value) =>
+                                        setState(() => roomCity = value)),
+                                const SizedBox(height: 8),
+                                const Divider(color: Colors.white24),
+                                _heading('TABLE'),
+                                const SizedBox(height: 6),
+                                Expanded(
+                                    child: Row(children: [
+                                  ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Image.asset(
+                                          roomCity == null
+                                              ? 'assets/images/table_bg.png'
+                                              : 'assets/images/cities/game_tables/${roomCity!.artwork}.jpg',
+                                          width: 125,
+                                          height: 85,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              const SizedBox(
+                                                  width: 125, height: 85))),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                      child: Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                        Text(
+                                            roomCity?.cityName.toUpperCase() ??
+                                                'SELECT A LOCATION',
                                             style: const TextStyle(
-                                                fontSize: 12,
-                                                color: Colors.white))),
-                                    const Icon(Icons.swipe,
-                                        size: 15, color: Colors.white54),
-                                  ]),
-                                  const SizedBox(height: 8),
-                                  RoomCityPicker(
-                                      selected: roomCity,
-                                      enabled: !loading,
-                                      onChanged: (city) =>
-                                          setState(() => roomCity = city)),
-                                  const SizedBox(height: 12),
-                                  progression.when(
-                                      loading: () =>
-                                          const Text('Loading coin tables…'),
-                                      error: (error, _) => TextButton(
-                                          onPressed: () => ref.invalidate(
-                                              cityProgressionProvider),
-                                          child: const Text(
-                                              'Retry loading coin tables')),
-                                      data: (progress) => Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.stretch,
-                                              children: [
-                                                Text(
-                                                    '${progress.available} coins available'),
-                                                if (city != null)
-                                                  DropdownButtonFormField<
-                                                          String>(
-                                                      key: ValueKey(
-                                                          '${roomCity?.artwork}-$stageId'),
-                                                      initialValue:
-                                                          city.stage(stageId) ==
-                                                                  null
-                                                              ? null
-                                                              : stageId,
-                                                      decoration:
-                                                          const InputDecoration(
-                                                              labelText:
-                                                                  'Coin table'),
+                                                color: Color(0xFFFFA340),
+                                                fontWeight: FontWeight.bold)),
+                                        const SizedBox(height: 5),
+                                        const Text(
+                                            'Choose a city and coin table for your room.',
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                color: Colors.white70)),
+                                        if (setups != null)
+                                          setups.when(
+                                              loading: () =>
+                                                  const SizedBox.shrink(),
+                                              error: (_, __) =>
+                                                  const SizedBox.shrink(),
+                                              data: (rooms) => rooms.isEmpty
+                                                  ? const SizedBox.shrink()
+                                                  : DropdownButton<
+                                                      SavedRoomSetup>(
                                                       isExpanded: true,
+                                                      hint: const Text(
+                                                          'Load saved setup',
+                                                          style: TextStyle(
+                                                              fontSize: 11)),
                                                       items: [
-                                                        for (final stage
-                                                            in city.stages)
+                                                        for (final setup
+                                                            in rooms)
                                                           DropdownMenuItem(
-                                                              value: stage.id,
-                                                              enabled: stage
-                                                                      .unlocked &&
-                                                                  progress.available >=
-                                                                      stage
-                                                                          .stake,
+                                                              value: setup,
                                                               child: Text(
-                                                                  '${stage.name} • ${stage.stake} coins${!stage.unlocked ? ' • ${stage.gamesRemaining} games to unlock' : progress.available < stage.stake ? ' • insufficient coins' : ''}',
+                                                                  setup.name,
                                                                   overflow:
                                                                       TextOverflow
                                                                           .ellipsis,
@@ -431,149 +361,134 @@ class _MultiplayerScreenState extends ConsumerState<MultiplayerScreen> {
                                                       ],
                                                       onChanged: loading
                                                           ? null
-                                                          : (value) {
-                                                              if (value !=
-                                                                  null) {
-                                                                setState(() =>
-                                                                    stageId =
-                                                                        value);
-                                                              }
-                                                            }),
-                                                TextButton(
-                                                    onPressed: () =>
-                                                        Navigator.pushNamed(
-                                                            context,
-                                                            AppRoutes
-                                                                .sideQuests),
-                                                    child: const Text(
-                                                        'Earn coins with daily missions')),
-                                                const Text(
-                                                    'Every player must qualify. Stakes are held when everyone is ready.',
-                                                    style: TextStyle(
-                                                        fontSize: 10)),
-                                              ])),
-                                  const SizedBox(height: 12),
-                                  const Text('PLAYERS',
-                                      style: TextStyle(
-                                          fontSize: 11, color: Colors.white60)),
-                                  const SizedBox(height: 6),
-                                  Row(children: [
-                                    for (final count in [2, 3, 4]) ...[
-                                      if (count > 2) const SizedBox(width: 8),
-                                      Expanded(
-                                          child: Semantics(
-                                        label: '$count players',
-                                        button: true,
-                                        selected: maxPlayers == count,
-                                        child: InkWell(
-                                          onTap: loading
-                                              ? null
-                                              : () => setState(
-                                                  () => maxPlayers = count),
-                                          borderRadius:
-                                              BorderRadius.circular(10),
-                                          child: Container(
-                                            height: 56,
-                                            decoration: BoxDecoration(
-                                                color: maxPlayers == count
-                                                    ? const Color(0x332D1905)
-                                                    : Colors.black26,
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                                border: Border.all(
-                                                    color: maxPlayers == count
-                                                        ? const Color(
-                                                            0xFFFF8500)
-                                                        : Colors.white24,
-                                                    width: maxPlayers == count
-                                                        ? 2
-                                                        : 1)),
-                                            child: Column(
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.center,
-                                                children: [
-                                                  Row(
-                                                      mainAxisAlignment:
-                                                          MainAxisAlignment
-                                                              .center,
-                                                      children: List.generate(
-                                                          count,
-                                                          (_) => Icon(
-                                                              Icons.person,
-                                                              size: 16,
-                                                              color: maxPlayers ==
-                                                                      count
-                                                                  ? const Color(
-                                                                      0xFFFFAC50)
-                                                                  : Colors
-                                                                      .white60))),
-                                                  const SizedBox(height: 6),
-                                                  Text('$count PLAYERS',
-                                                      style: const TextStyle(
-                                                          fontSize: 10,
-                                                          color: Colors.white)),
-                                                ]),
-                                          ),
-                                        ),
-                                      )),
-                                    ],
-                                  ]),
-                                  TextButton.icon(
-                                      onPressed: loading || _savingSetup
+                                                          : (setup) {
+                                                              if (setup != null)
+                                                                setState(() {
+                                                                  roomNameController
+                                                                          .text =
+                                                                      setup
+                                                                          .name;
+                                                                  roomCity =
+                                                                      setup
+                                                                          .city;
+                                                                  stageId = setup
+                                                                      .stage;
+                                                                  maxPlayers =
+                                                                      setup
+                                                                          .players;
+                                                                });
+                                                            },
+                                                    )),
+                                      ])),
+                                ])),
+                              ])),
+                      const VerticalDivider(width: 28, color: Colors.white24),
+                      Expanded(
+                          flex: 5,
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _heading('ROOM RULES'),
+                                const SizedBox(height: 4),
+                                Row(children: [
+                                  const Expanded(
+                                      child: Text('PLAYERS',
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              color: Colors.white70))),
+                                  for (final count in [2, 3, 4])
+                                    Padding(
+                                        padding: const EdgeInsets.only(left: 5),
+                                        child: ChoiceChip(
+                                            label: Text('$count'),
+                                            selected: maxPlayers == count,
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            onSelected: loading
+                                                ? null
+                                                : (_) => setState(
+                                                    () => maxPlayers = count)))
+                                ]),
+                                if (progression.isLoading)
+                                  const Text('Loading coin tables…',
+                                      style: TextStyle(fontSize: 11))
+                                else if (progression.hasError)
+                                  TextButton(
+                                      onPressed: () => ref
+                                          .invalidate(cityProgressionProvider),
+                                      child: const Text(
+                                          'Retry loading coin tables'))
+                                else
+                                  DropdownButtonFormField<String>(
+                                      key: ValueKey(
+                                          '${roomCity?.artwork}-$stageId'),
+                                      initialValue: city?.stage(stageId) == null
                                           ? null
-                                          : saveSetup,
-                                      icon: const Icon(
-                                          Icons.bookmark_add_outlined,
-                                          size: 18),
-                                      label: Text(_savingSetup
-                                          ? 'Saving…'
-                                          : 'Save room setup')),
-                                  const Text(
-                                      'Saved on this device. Each match gets a new room code.',
-                                      style: TextStyle(
-                                          fontSize: 10, color: Colors.white54)),
-                                  const Padding(
-                                      padding:
-                                          EdgeInsets.symmetric(vertical: 10),
-                                      child: Divider(
-                                          height: 1, color: Colors.white24)),
-                                  const Text('JOIN A ROOM',
-                                      style: TextStyle(
-                                          fontFamily: 'Dirty Brush',
-                                          fontSize: 20)),
-                                  const SizedBox(height: 6),
-                                  const Text(
-                                      'Enter your friend’s four-digit code.',
-                                      style: TextStyle(
-                                          color: Colors.white60, fontSize: 11)),
-                                  const SizedBox(height: 10),
-                                  Row(children: [
-                                    Expanded(
-                                        child: RoomCodeInput(
-                                            controller: codeController,
-                                            enabled: !loading,
-                                            onSubmitted: (_) => joinRoom())),
-                                    const SizedBox(width: 10),
-                                    GameButton(
-                                        text: 'Join room',
-                                        isLoading: loading,
-                                        width: 112,
-                                        fontSize: 14,
-                                        onTap: loading ? null : joinRoom),
-                                  ]),
-                                ],
-                              ))),
-                    )),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                        child: GlassPanel(
-                            padding: EdgeInsets.all(12),
-                            child: FriendsScreen(embedded: true))),
-                  ]),
-            ),
-          ]),
-        ),
+                                          : stageId,
+                                      isExpanded: true,
+                                      decoration: const InputDecoration(
+                                          labelText: 'Coin table',
+                                          isDense: true),
+                                      items: [
+                                        for (final stage
+                                            in city?.stages ?? <CityStage>[])
+                                          DropdownMenuItem(
+                                              value: stage.id,
+                                              enabled: stage.unlocked &&
+                                                  (progress?.available ?? 0) >=
+                                                      stage.stake,
+                                              child: Text(
+                                                  '${stage.name} • ${stage.stake} coins${!stage.unlocked ? ' • ${stage.gamesRemaining} games to unlock' : (progress?.available ?? 0) < stage.stake ? ' • insufficient coins' : ''}',
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                      fontSize: 11)))
+                                      ],
+                                      onChanged: loading
+                                          ? null
+                                          : (value) {
+                                              if (value != null)
+                                                setState(() => stageId = value);
+                                            }),
+                                const SizedBox(height: 8),
+                                _heading('ROOM NAME'),
+                                TextFormField(
+                                    controller: roomNameController,
+                                    enabled: !loading,
+                                    maxLength: 40,
+                                    style: const TextStyle(fontSize: 12),
+                                    decoration: const InputDecoration(
+                                        hintText: 'Name your room',
+                                        counterText: '',
+                                        isDense: true),
+                                    validator: (value) =>
+                                        value == null || value.trim().isEmpty
+                                            ? 'Enter a room name.'
+                                            : null),
+                                const Spacer(),
+                                Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      IconButton(
+                                          tooltip: 'Save room setup',
+                                          onPressed: loading || _savingSetup
+                                              ? null
+                                              : saveSetup,
+                                          icon: const Icon(
+                                              Icons.bookmark_add_outlined,
+                                              color: Color(0xFFFFA340))),
+                                      GameButton(
+                                          text: 'Create',
+                                          width: 130,
+                                          fontSize: 18,
+                                          isLoading: loading,
+                                          onTap: loading || !canCreate
+                                              ? null
+                                              : createRoom),
+                                    ]),
+                              ])),
+                    ]))),
       ),
-    );
+    ]))));
   }
 }

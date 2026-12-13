@@ -103,9 +103,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             Positioned(
               top: 210,
-              left: 176,
-              right: 76,
-              child: Row(children: [
+              left: 0,
+              right: 0,
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 _loginField(
                   hint: 'Email',
                   controller: usernameController,
@@ -138,12 +138,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 GameButton(
                   text: 'Sign Up',
                   width: 150,
+                  fontSize: 16,
                   onTap: () => Navigator.pushNamed(context, AppRoutes.signup),
                 ),
                 const SizedBox(width: 18),
                 GameButton(
                   text: 'Play as Guest',
-                  width: 180,
+                  width: 150,
+                  fontSize: 16,
                   onTap: () =>
                       Navigator.pushNamed(context, AppRoutes.guestName),
                 ),

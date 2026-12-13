@@ -1,3 +1,5 @@
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../offline/offline_engine.dart';
 import '../../../auth/data/guest_allowance.dart';
 import 'dart:async';
 
@@ -66,6 +68,7 @@ class GameSessionState {
     this.previousGame,
     this.isMultiplayer = false,
     this.isResumedGame = false,
+    this.isOffline = false,
     this.settlement,
     this.reconnectWindows = const {},
   });
@@ -92,6 +95,7 @@ class GameSessionState {
   final PreviousGame? previousGame;
   final bool isMultiplayer;
   final bool isResumedGame;
+  final bool isOffline;
   final MatchSettlement? settlement;
   final Map<String, ReconnectWindow> reconnectWindows;
   bool get hasEnded =>
@@ -131,6 +135,7 @@ class GameSessionState {
     Object? previousGame = _unchanged,
     bool? isMultiplayer,
     bool? isResumedGame,
+    bool? isOffline,
     Object? settlement = _unchanged,
     Map<String, ReconnectWindow>? reconnectWindows,
   }) {
@@ -141,6 +146,7 @@ class GameSessionState {
       reconnectWindows: reconnectWindows ?? this.reconnectWindows,
       isMultiplayer: isMultiplayer ?? this.isMultiplayer,
       isResumedGame: isResumedGame ?? this.isResumedGame,
+      isOffline: isOffline ?? this.isOffline,
       connectionStatus: connectionStatus ?? this.connectionStatus,
       isLoading: isLoading ?? this.isLoading,
       gameId: gameId == _unchanged ? this.gameId : gameId as String?,
@@ -267,6 +273,8 @@ class GameController extends StateNotifier<GameSessionState> {
   int _sessionRevision = 0;
   bool _actionInFlight = false;
   Future<void>? _storageChanges;
+  OfflineEngine? _offlineEngine;
+  bool _offlineTurnRunning = false;
 
   bool _isSession(int revision) => mounted && revision == _sessionRevision;
 
@@ -482,6 +490,188 @@ class GameController extends StateNotifier<GameSessionState> {
     }
   }
 
+  Future<bool> createOfflineSoloGame(
+      {required String playerName,
+      String difficulty = 'master',
+      String? city,
+      String? stage}) async {
+    if (state.isLoading) return false;
+    final name = playerName;
+    final session = _beginGame(playerName: name, multiplayer: false);
+    try {
+      final engine = await OfflineEngine.create();
+      if (!_isSession(session)) {
+        engine.dispose();
+        return false;
+      }
+      _offlineEngine = engine;
+      _practiceCity = city;
+      _practiceStage = stage;
+      final data = engine.call('newGame', [
+        {'playerName': name, 'aiCount': 2, 'difficulty': difficulty}
+      ]);
+      state = state.copyWith(
+          isOffline: true,
+          isLoading: false,
+          gameId: data['gameId'],
+          playerId: data['youAre'],
+          game: _gameFrom(data['state']),
+          lastDifficulty: difficulty,
+          lastAiCount: 2,
+          activity: 'Offline game');
+      await _saveOffline();
+      if (!_isSession(session)) return false;
+      unawaited(_advanceOffline(session));
+      return true;
+    } catch (error) {
+      if (_isSession(session))
+        state = state.copyWith(
+            isLoading: false, error: 'Unable to start offline game: $error');
+      return false;
+    }
+  }
+
+  Future<void> _saveOffline() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted ||
+        !state.isOffline ||
+        state.gameId == null ||
+        _offlineEngine == null) return;
+    final saved =
+        _offlineEngine!.call('save', [state.gameId])['saved'] as String;
+    await prefs.setString('daketi_local_game', saved);
+  }
+
+  Future<bool> hasSavedOfflineGame() async =>
+      (await SharedPreferences.getInstance()).getString('daketi_local_game') !=
+      null;
+
+  Future<bool> resumeOfflineGame({required String playerName}) async {
+    if (state.isLoading) return false;
+    final saved =
+        (await SharedPreferences.getInstance()).getString('daketi_local_game');
+    if (saved == null) return false;
+    final session = _beginGame(playerName: playerName, multiplayer: false);
+    OfflineEngine? engine;
+    try {
+      engine = await OfflineEngine.create();
+      if (!_isSession(session)) {
+        engine.dispose();
+        return false;
+      }
+      final loaded = engine.call('load', [saved]);
+      final gameId = loaded['gameId'] as String;
+      final status = engine.call('state', [gameId]);
+      _offlineEngine = engine;
+      state = state.copyWith(
+        isOffline: true,
+        isLoading: false,
+        gameId: gameId,
+        playerId: status['youAre']?.toString() ?? 'you',
+        game: _gameFrom(loaded['state']),
+        activity: 'Offline practice',
+      );
+      unawaited(_advanceOffline(session));
+      return true;
+    } catch (error) {
+      engine?.dispose();
+      if (_isSession(session)) {
+        state = state.copyWith(
+            isLoading: false, error: 'Unable to resume offline game: $error');
+      }
+      return false;
+    }
+  }
+
+  Future<bool> _performOfflineAction(GameAction action) async {
+    if (_offlineTurnRunning || _actionInFlight) return false;
+    final session = _sessionRevision;
+    _actionInFlight = true;
+    try {
+      final type = switch (action.type) {
+        GameActionType.captureTable => 'capture_table',
+        GameActionType.stealOpponent => 'steal_opponent',
+        GameActionType.extendStack => 'extend_stack',
+        GameActionType.discard => 'discard',
+        GameActionType.unknown => ''
+      };
+      final data = _offlineEngine!.call('move', [
+        state.gameId,
+        {
+          'type': type,
+          'cardId': action.cardId,
+          if (action.targetPlayerId != null)
+            'targetPlayerId': action.targetPlayerId
+        }
+      ]);
+      state = state.copyWith(
+          game: _gameFrom(data['state']),
+          availableActions: const [],
+          activity: 'Action: ${type.replaceAll('_', ' ')}',
+          turnTimerRevision: state.turnTimerRevision + 1);
+      await _saveOffline();
+      if (_isSession(session)) unawaited(_advanceOffline(session));
+      return true;
+    } catch (error) {
+      if (_isSession(session))
+        state = state.copyWith(error: 'Could not play that card: $error');
+      return false;
+    } finally {
+      _actionInFlight = false;
+    }
+  }
+
+  Future<void> _advanceOffline(int session) async {
+    if (_offlineTurnRunning) return;
+    _offlineTurnRunning = true;
+    final runningEngine = _offlineEngine;
+    try {
+      while (_isSession(session) && state.isOffline && _offlineEngine != null) {
+        final status = _offlineEngine!.call('state', [state.gameId]);
+        final game = _gameFrom(status['state']);
+        if (status['gameOver'] == true) {
+          final result =
+              _offlineEngine!.call('finish', [state.gameId])['result'] as Map;
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.remove('daketi_local_game');
+          if (!_isSession(session)) return;
+          state = state.copyWith(
+              game: game,
+              winner: result['winner']?.toString() ?? 'draw',
+              scores: (result['scores'] as List)
+                  .whereType<Map>()
+                  .map((s) => s.cast<String, dynamic>())
+                  .toList(),
+              availableActions: const []);
+          return;
+        }
+        state = state.copyWith(game: game);
+        if (status['yourTurn'] == true) {
+          await loadAvailableActions();
+          return;
+        }
+        await Future<void>.delayed(const Duration(seconds: 1));
+        if (!_isSession(session)) return;
+        final data = await _offlineEngine!.aiTurn(state.gameId!);
+        if (!_isSession(session)) return;
+        await _saveOffline();
+        final actions = data['actions'] as List? ?? const [];
+        for (final item in actions) {
+          if (!_isSession(session)) return;
+          final hold = (item as Map)['holdMs'];
+          await Future<void>.delayed(
+              Duration(milliseconds: hold is num ? hold.toInt() : 0));
+        }
+      }
+    } catch (error) {
+      if (_isSession(session))
+        state = state.copyWith(error: 'Offline game error: $error');
+    } finally {
+      if (!_isSession(session)) runningEngine?.dispose();
+      if (_isSession(session)) _offlineTurnRunning = false;
+    }
+  }
+
   Future<bool> createMultiplayerRoom({
     required String playerName,
     int maxPlayers = 4,
@@ -635,6 +825,13 @@ class GameController extends StateNotifier<GameSessionState> {
   }
 
   Future<bool> replaySolo() {
+    if (state.isOffline) {
+      return createOfflineSoloGame(
+          playerName: state.playerName ?? 'Player',
+          difficulty: state.lastDifficulty,
+          city: _practiceCity,
+          stage: _practiceStage);
+    }
     return createSoloGame(
       playerName: state.playerName ?? 'Player',
       aiCount: state.lastAiCount,
@@ -658,6 +855,9 @@ class GameController extends StateNotifier<GameSessionState> {
     _resuming = false;
     _rejoinOperation = null;
     _socketService.disconnect();
+    if (!_offlineTurnRunning) _offlineEngine?.dispose();
+    _offlineEngine = null;
+    _offlineTurnRunning = false;
     _reconnectTimer?.cancel();
     _rejoinAttempts = 0;
     _reconnectToken = null;
@@ -688,6 +888,15 @@ class GameController extends StateNotifier<GameSessionState> {
     final session = _sessionRevision;
     final gameId = state.gameId;
     if (gameId == null || state.hasEnded || !state.isCurrentPlayersTurn) return;
+    if (state.isOffline) {
+      final data = _offlineEngine!.call('actions', [gameId]);
+      state = state.copyWith(
+          availableActions: (data['actions'] as List)
+              .whereType<Map>()
+              .map((a) => GameAction.fromJson(a.cast<String, dynamic>()))
+              .toList());
+      return;
+    }
     final revision = _roomStateRevision;
     try {
       final response = await _getActionsRecovering(gameId);
@@ -719,6 +928,7 @@ class GameController extends StateNotifier<GameSessionState> {
     }
     final gameId = state.gameId;
     if (gameId == null) return false;
+    if (state.isOffline) return _performOfflineAction(action);
     final event = switch (action.type) {
       GameActionType.captureTable => 'capture_table',
       GameActionType.stealOpponent => 'steal_opponent',
@@ -749,7 +959,8 @@ class GameController extends StateNotifier<GameSessionState> {
   Future<bool> handleTurnTimeout({String? selectedCardId}) async {
     final session = _sessionRevision;
     if (!state.isCurrentPlayersTurn || state.gameId == null) return true;
-    if (!_socketService.isConnected || state.recoveryFailed) return false;
+    if ((!state.isOffline && !_socketService.isConnected) ||
+        state.recoveryFailed) return false;
 
     state = state.copyWith(activity: 'TIME OVER');
 
@@ -760,7 +971,9 @@ class GameController extends StateNotifier<GameSessionState> {
       final gameId = state.gameId;
       if (gameId == null) return false;
       try {
-        final response = await _getActionsRecovering(gameId);
+        final response = state.isOffline
+            ? _offlineEngine!.call('actions', [gameId])
+            : await _getActionsRecovering(gameId);
         if (!_isSession(session) || state.gameId != gameId) return false;
         final actions = (response['actions'] as List<dynamic>? ?? const [])
             .whereType<Map<String, dynamic>>()
@@ -873,7 +1086,7 @@ class GameController extends StateNotifier<GameSessionState> {
   }
 
   void _handleSocketEvent(GameSocketEvent event) {
-    if (!mounted) return;
+    if (!mounted || state.isOffline) return;
     if (event.name == 'connected') {
       _reconnectTimer?.cancel();
       state = state.copyWith(
@@ -882,12 +1095,23 @@ class GameController extends StateNotifier<GameSessionState> {
       );
       // The initial connection belongs to the explicit join/create request.
       // Rejoining it concurrently can create/reset a player's room entry.
-      if (state.playerId != null && state.winner == null && !_resuming) {
+      if (state.playerId != null &&
+          state.winner == null &&
+          !_resuming &&
+          !state.recoveryFailed) {
         unawaited(_attemptRejoin());
       }
       return;
     }
     if (event.name == 'disconnected') {
+      if (state.gameId != null &&
+          state.playerId != null &&
+          !state.isMultiplayer &&
+          (state.game?.entryFee ?? 0) == 0 &&
+          state.winner == null) {
+        _endUnrecoverableSession();
+        return;
+      }
       state = state.copyWith(
         connectionStatus: GameConnectionStatus.disconnected,
         activity: 'Connection lost. Reconnecting…',
@@ -991,9 +1215,8 @@ class GameController extends StateNotifier<GameSessionState> {
         turnTimerRevision: state.turnTimerRevision + 1,
       );
     } else if (event.name == 'action_performed') {
-      final action = event.data['type']?.toString().replaceAll('_', ' ');
       state = state.copyWith(
-        activity: 'Action: ${action ?? 'performed'}',
+        activity: null,
         turnTimerRevision: state.turnTimerRevision + 1,
       );
     } else if (event.name == 'turn_started') {
@@ -1208,6 +1431,8 @@ class GameController extends StateNotifier<GameSessionState> {
     _sessionRevision++;
     _reconnectTimer?.cancel();
     _eventsSubscription.cancel();
+    if (!_offlineTurnRunning) _offlineEngine?.dispose();
+    _offlineEngine = null;
     super.dispose();
   }
 }

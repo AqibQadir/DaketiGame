@@ -1,5 +1,6 @@
 import '../../../tables/domain/table_match_selection.dart';
 import '../../../tables/domain/table_room.dart';
+import '../../../wallet/domain/wallet.dart';
 import '../../../../core/widgets/player_photo.dart';
 import '../widgets/match_player_identity.dart';
 import '../widgets/winner_note_rain.dart';
@@ -52,16 +53,20 @@ class _GameResultsScreenState extends ConsumerState<GameResultsScreen> {
     final city = selection is TableMatchSelection
         ? selection.room
         : TableRoomDetails.forCity(game?.city);
-    final stage = selection is TableMatchSelection
-        ? selection.tier.name
-        : game?.stage;
+    final stage =
+        selection is TableMatchSelection ? selection.tier.name : game?.stage;
     final settlement = session.settlement;
+    final wallet = signedIn && settlement != null ? ref.watch(walletProvider(0)).asData?.value : null;
+    final resultNet = settlement?.outcome == 'win' && settlement?.winnerPlayerId != null
+        ? (settlement!.winnerPlayerId == session.playerId ? settlement.winnerNet : settlement.loserNet)
+        : settlement?.outcome == 'loss' ? settlement?.loserNet : null;
     final paidWinner =
         settlement?.outcome == 'win' ? settlement?.winnerPlayerId : null;
     final identities = game == null
         ? <String, MatchPlayerIdentity>{}
         : matchPlayerIdentities(
             game, session.playerId, session.gameId ?? game.gameId,
+            soloSeed: session.isMultiplayer ? null : ref.watch(soloPortraitSeedProvider(session.gameId ?? game.gameId)).asData?.value,
             city: switch (ModalRoute.of(context)?.settings.arguments) {
               TableMatchSelection selection => selection.room.artwork,
               _ => game.city,
@@ -100,7 +105,8 @@ class _GameResultsScreenState extends ConsumerState<GameResultsScreen> {
     final sharedFirst = session.winner == 'draw' && tiedAtTop;
     return Scaffold(
       body: GameBackground(
-        imageAsset: city?.tableAsset(advanced: const ['platinum', 'diamond'].contains(stage)),
+        imageAsset: city?.tableAsset(
+            advanced: const ['platinum', 'diamond'].contains(stage)),
         overlayOpacity: 0.18,
         child: SafeArea(
           child: Center(
@@ -113,6 +119,17 @@ class _GameResultsScreenState extends ConsumerState<GameResultsScreen> {
                   height: settlement == null ? 350 : 455,
                   child: Stack(
                     children: [
+                      if (session.isOffline)
+                        const Positioned(
+                          left: 0,
+                          right: 0,
+                          top: 0,
+                          child: Text(
+                              'OFFLINE PRACTICE • NO REWARDS OR PROGRESS',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  color: Colors.white70, fontSize: 11)),
+                        ),
                       if (session.playerId != null &&
                           session.winner == session.playerId)
                         const Positioned.fill(child: WinnerNoteRain()),
@@ -272,6 +289,7 @@ class _GameResultsScreenState extends ConsumerState<GameResultsScreen> {
                                     rank: rank,
                                     winner: winner,
                                     local: id == session.playerId,
+                                    isAi: accountPlayer?.isAi == true,
                                     last: entry.$1 == scores.length - 1 &&
                                         !winner,
                                     compact: scores.length > 3,
@@ -287,6 +305,21 @@ class _GameResultsScreenState extends ConsumerState<GameResultsScreen> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
+                              GameButton(
+                                text: session.isOffline ? 'Cities' : 'Wallet',
+                                onTap: () {
+                                  if (session.isOffline) {
+                                    Navigator.pushNamedAndRemoveUntil(
+                                        context, AppRoutes.tables, (_) => false,
+                                        arguments: OfflineCitySelection(
+                                            session.playerName ?? 'Player'));
+                                  } else {
+                                    Navigator.pushNamed(
+                                        context, AppRoutes.wallet);
+                                  }
+                                },
+                              ),
+                              const SizedBox(width: 16),
                               GameButton(
                                 isLoading: session.isLoading,
                                 text: session.isMultiplayer
@@ -332,22 +365,13 @@ class _GameResultsScreenState extends ConsumerState<GameResultsScreen> {
                                         }
                                       },
                               ),
-                              const SizedBox(width: 16),
-                              GameButton(
-                                text: 'Home',
-                                onTap: () {
-                                  ref
-                                      .read(gameControllerProvider.notifier)
-                                      .resetSession();
-                                  Navigator.pushNamedAndRemoveUntil(
-                                    context,
-                                    AppRoutes.home,
-                                    (_) => false,
-                                  );
-                                },
-                              ),
                             ],
                           )),
+                      if (wallet != null && settlement != null)
+                        Positioned.fill(child: IgnorePointer(child: _ResultCoinAnimation(
+                          key: ValueKey('result-coins-${session.gameId}'),
+                          balance: wallet.available, net: resultNet,
+                        ))),
                       Positioned(
                           right: 18,
                           top: 14,
@@ -378,6 +402,65 @@ class _GameResultsScreenState extends ConsumerState<GameResultsScreen> {
         ),
       ),
     );
+  }
+}
+
+class _ResultCoinAnimation extends StatefulWidget {
+  const _ResultCoinAnimation({super.key, required this.balance, required this.net});
+  final int balance;
+  final int? net;
+  @override
+  State<_ResultCoinAnimation> createState() => _ResultCoinAnimationState();
+}
+
+class _ResultCoinAnimationState extends State<_ResultCoinAnimation>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController flight;
+  bool count = false;
+  @override
+  void initState() {
+    super.initState();
+    flight = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+    if (widget.net != null && widget.net != 0 && widget.balance - widget.net! >= 0) {
+      flight.addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) setState(() => count = true);
+      });
+      flight.forward();
+    } else {
+      count = true;
+    }
+  }
+  @override
+  void dispose() { flight.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    final net = widget.net;
+    final start = net != null && widget.balance - net >= 0 ? widget.balance - net : widget.balance;
+    return LayoutBuilder(builder: (context, size) => Stack(children: [
+      AnimatedBuilder(animation: flight, builder: (_, __) => Stack(children: [
+        if (net != null && net != 0 && start != widget.balance)
+          for (var i = 0; i < 5; i++)
+            Builder(builder: (_) {
+              final t = ((flight.value - i * .07) / .72).clamp(0.0, 1.0);
+              final from = net > 0 ? Offset(size.maxWidth / 2, size.maxHeight * .38) : Offset(size.maxWidth - 122, 32);
+              final to = net > 0 ? Offset(size.maxWidth - 122, 32) : Offset(size.maxWidth / 2, size.maxHeight * .38);
+              final p = Offset.lerp(from + Offset((i - 2) * 6, 0), to, Curves.easeInOut.transform(t))!;
+              return Positioned(left: p.dx - 10, top: p.dy - 10 - 28 * 4 * t * (1 - t),
+                child: Opacity(opacity: t == 1 ? 0 : 1, child: const Icon(Icons.monetization_on, color: Color(0xFFFF8500), size: 20)));
+            }),
+      ])),
+      Positioned(right: 78, top: 14, child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(color: const Color(0xFF30251B), borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFF77533A))),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.monetization_on, color: Color(0xFFFF8500), size: 18),
+          const SizedBox(width: 5),
+          TweenAnimationBuilder<int>(tween: IntTween(begin: start, end: count ? widget.balance : start),
+            duration: const Duration(milliseconds: 700),
+            builder: (_, value, __) => Text('$value', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+        ]),
+      )),
+    ]));
   }
 }
 
@@ -412,13 +495,14 @@ class _ResultRow extends StatelessWidget {
       required this.rank,
       required this.winner,
       required this.local,
+      required this.isAi,
       required this.last,
       required this.compact});
   final String name;
   final String avatarAsset;
   final String? avatarUrl;
   final int points, rank;
-  final bool winner, local, last, compact;
+  final bool winner, local, isAi, last, compact;
   @override
   Widget build(BuildContext context) => Container(
         height: compact ? 36 : 46,
@@ -454,6 +538,7 @@ class _ResultRow extends StatelessWidget {
                             child: SizedBox.expand(
                                 child: PlayerPhoto(
                                     url: avatarUrl,
+                                    zoom: 1,
                                     fallbackAsset:
                                         local ? null : avatarAsset)))),
                     Positioned(

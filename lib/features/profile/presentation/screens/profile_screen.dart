@@ -8,7 +8,6 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/constants/app_assets.dart';
 import '../../../../core/routes/app_routes.dart';
 import '../../../../core/widgets/game_background.dart';
 import '../../../../core/widgets/game_alert.dart';
@@ -22,6 +21,64 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ScoreTile extends StatelessWidget {
+  const _ScoreTile(
+      {required this.label,
+      required this.value,
+      required this.height,
+      this.large = false});
+  final String label, value;
+  final double height;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: height,
+        decoration: BoxDecoration(
+            color: const Color(0xFF24150A),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: const Color(0xFFFF8500), width: 1)),
+        child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+          if (!large)
+            Text(label.toUpperCase(),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold)),
+          FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value,
+                  style: TextStyle(
+                      color: const Color(0xFFFF8500),
+                      fontSize: large ? 30 : 19,
+                      fontWeight: FontWeight.w900,
+                      height: 1))),
+          if (large)
+            Text(label.toUpperCase(),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold)),
+        ]))),
+      );
+}
+
+class _ProfileStatLine extends StatelessWidget {
+  const _ProfileStatLine({required this.label, required this.value});
+  final String label, value;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(children: [
+          Expanded(
+              child: Text(label.toUpperCase(),
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold))),
+          Text(value,
+              style: const TextStyle(color: Color(0xFFFF8500), fontSize: 11, fontWeight: FontWeight.bold))
+        ]),
+      );
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
@@ -89,33 +146,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       }
     }
 
-    Widget logout({bool red = false}) {
-      final button = GameButton(
-          backgroundAsset: AppAssets.actionButtonBrush,
-          text: 'LOGOUT',
-          width: red ? 119 : 95,
-          fontSize: 15,
+    Widget logout() => GameButton(
+          text: 'Logout', width: 105, fontSize: 14,
           onTap: () => _logout(context, ref));
-      if (!red) return button;
-      return Stack(alignment: Alignment.center, children: [
-        ColorFiltered(
-            colorFilter:
-                const ColorFilter.mode(Color(0xFFC71912), BlendMode.srcIn),
-            child: Image.asset(AppAssets.actionButtonBrush,
-                width: 119, height: 32, fit: BoxFit.fill)),
-        SizedBox(
-            width: 119,
-            height: 32,
-            child: TextButton(
-                onPressed: () => _logout(context, ref),
-                child: const Text('LOGOUT',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontFamily: 'Dirty Brush',
-                        fontSize: 16,
-                        height: 1)))),
-      ]);
-    }
 
     return Scaffold(
         body: GameBackground(
@@ -129,7 +162,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               Text('PROFILE',
                   style: TextStyle(
                       fontFamily: 'Dirty Brush',
-                      color: Color(0xFFD0CFCA),
+                      color: Color(0xFFFF8500),
                       fontSize: 23)),
             ])),
         Positioned(
@@ -209,57 +242,78 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style:
-                      const TextStyle(color: Color(0xFFAAA59E), fontSize: 10)),
+                      const TextStyle(color: Colors.white, fontSize: 11)),
             ])),
-        if (auth.stats.level case final level?)
-          Positioned(
-              left: 218,
-              top: 257,
-              width: 154,
-              child: Column(children: [
-                Text('LEVEL ${level.number} • ${level.name}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        color: Color(0xFFFFC16B),
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold)),
+        Positioned(
+            left: 237,
+            top: 260,
+            width: 112,
+            child: Column(children: [
+              GameButton(
+                  text: 'History',
+                  width: 105,
+                  fontSize: 14,
+                  onTap: () =>
+                      Navigator.pushNamed(context, AppRoutes.gameHistory)),
+              const SizedBox(height: 5),
+              logout(),
+            ])),
+        Positioned(
+            left: 393,
+            top: 94,
+            width: 223,
+            child: Column(children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                    flex: 3,
+                    child: _ScoreTile(
+                        label: 'Total Score',
+                        value:
+                            user == null ? '—' : _number(auth.stats.totalScore),
+                        height: 98,
+                        large: true)),
+                const SizedBox(width: 5),
+                Expanded(
+                    flex: 2,
+                    child: Column(children: [
+                      _ScoreTile(
+                          label: 'Total Wins',
+                          value: _number(auth.stats.gamesWon),
+                          height: 47),
+                      const SizedBox(height: 4),
+                      _ScoreTile(
+                          label: 'Level',
+                          value: auth.stats.level?.number
+                                  .toString()
+                                  .padLeft(2, '0') ??
+                              '—',
+                          height: 47),
+                    ])),
+              ]),
+              const SizedBox(height: 8),
+              _ProfileStatLine(
+                  label: 'Matches Played',
+                  value: _number(auth.stats.gamesPlayed)),
+              _ProfileStatLine(
+                  label: 'Bonus Points',
+                  value: user == null ? '—' : _number(auth.stats.bonusPoints)),
+              _ProfileStatLine(
+                  label: 'Card Score',
+                  value: user == null ? '—' : _number(auth.stats.cardScore)),
+              if (auth.stats.level case final level?) ...[
                 const SizedBox(height: 6),
                 LinearProgressIndicator(
                     value: level.isTop ? 1 : level.progress / 100,
                     color: const Color(0xFFFF8500),
-                    backgroundColor: Colors.white12),
-                const SizedBox(height: 5),
+                    backgroundColor: Colors.white24,
+                    minHeight: 3),
+                const SizedBox(height: 4),
                 Text(
                     level.isTop
                         ? 'Highest level reached'
                         : '${level.pointsToNext ?? 0} points to ${level.nextName ?? 'next level'}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 9, color: Colors.white60)),
-              ])),
-        Positioned(
-            left: 393,
-            top: 108,
-            width: 223,
-            child: Column(children: [
-              buildStatRow('Total Score',
-                  user == null ? '—' : _number(auth.stats.totalScore)),
-              buildStatRow('Total Wins', _number(auth.stats.gamesWon)),
-              buildStatRow('Matches Played', _number(auth.stats.gamesPlayed)),
-              buildStatRow('Card Score',
-                  user == null ? '—' : _number(auth.stats.cardScore)),
-              buildStatRow('Bonus Points',
-                  user == null ? '—' : _number(auth.stats.bonusPoints)),
-              const SizedBox(height: 6),
-              Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                GameButton(
-                    text: 'History',
-                    width: 95,
-                    fontSize: 14,
-                    backgroundAsset: AppAssets.actionButtonBrush,
-                    onTap: () =>
-                        Navigator.pushNamed(context, AppRoutes.gameHistory)),
-                logout(red: true),
-              ])
+                    style: const TextStyle(fontSize: 8, color: Colors.white60)),
+              ],
             ])),
         if (auth.isAuthenticated)
           Positioned(
@@ -276,8 +330,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       padding: EdgeInsets.zero,
                       onPressed: _refreshStats,
                       icon: const Icon(Icons.refresh,
-                          size: 22, color: Color(0xFFFFC16B)))),
-        Positioned(
+                          size: 22, color: Color(0xFFFF8500)))),
+        if (auth.isAuthenticated)
+          Positioned(
             left: 351,
             top: 125,
             width: 34,
@@ -286,7 +341,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 tooltip: 'Profile options',
                 padding: EdgeInsets.zero,
                 icon: const Icon(Icons.manage_accounts_outlined,
-                    color: Color(0xFFFFC16B), size: 25),
+                    color: Color(0xFFFF8500), size: 25),
                 onPressed: () => showDialog<void>(
                     context: context,
                     builder: (menuContext) => GameStyledDialog(
@@ -295,7 +350,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             Column(mainAxisSize: MainAxisSize.min, children: [
                           ListTile(
                               leading: const Icon(Icons.edit_outlined,
-                                  color: Color(0xFFFFC16B)),
+                                  color: Color(0xFFFF8500)),
                               title: const Text('EDIT'),
                               onTap: () {
                                 Navigator.pop(menuContext);
@@ -305,7 +360,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ListTile(
                               leading: const Icon(
                                   Icons.manage_accounts_outlined,
-                                  color: Color(0xFFFFC16B)),
+                                  color: Color(0xFFFF8500)),
                               title: const Text('Account options'),
                               enabled: user != null,
                               onTap: user == null

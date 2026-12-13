@@ -4,13 +4,20 @@ import '../../../../core/widgets/game_styled_dialog.dart';
 import '../../../../core/widgets/game_background.dart';
 import '../../../../core/widgets/game_button.dart';
 
-Future<void> showFriendsSignupAlert(BuildContext context) async {
+Future<void> showFriendsSignupAlert(BuildContext context) =>
+    _showSignupAlert(context, 'PLAY WITH FRIENDS',
+        'Sign up to create or join custom rooms, add friends, and send friend requests.');
+
+Future<void> showRewardsSignupAlert(BuildContext context) =>
+    _showSignupAlert(context, 'CLAIM REWARDS',
+        'Please sign up to earn and claim rewards.');
+
+Future<void> _showSignupAlert(BuildContext context, String title, String message) async {
   final signup = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => GameStyledDialog(
-          title: const Text('PLAY WITH FRIENDS'),
-          content: const Text(
-              'Sign up to create or join custom rooms, add friends, and send friend requests.'),
+          title: Text(title),
+          content: Text(message),
           actions: [
             GameButton(
               text: 'Not now',

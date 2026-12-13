@@ -14,6 +14,7 @@ class GamePlayer {
     required this.isConnected,
     required this.isReady,
     this.userId,
+    this.imageUrl,
     this.disconnectedAt,
     this.forfeited = false,
   });
@@ -30,6 +31,7 @@ class GamePlayer {
   final bool isConnected;
   final bool isReady;
   final String? userId;
+  final String? imageUrl;
   final int? disconnectedAt;
   final bool forfeited;
 
@@ -48,6 +50,7 @@ class GamePlayer {
       isConnected: isConnected,
       isReady: ready,
       userId: userId,
+      imageUrl: imageUrl,
       disconnectedAt: disconnectedAt,
       forfeited: forfeited);
 
@@ -61,6 +64,7 @@ class GamePlayer {
     final topCardId = json['topCard']?.toString();
     return GamePlayer(
       userId: json['userId']?.toString(),
+      imageUrl: (json['imageUrl'] ?? json['avatarUrl'])?.toString(),
       disconnectedAt: (json['disconnectedAt'] as num?)?.toInt(),
       forfeited: json['forfeited'] == true,
       id: json['id']?.toString() ?? '',

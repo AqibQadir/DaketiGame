@@ -1,8 +1,9 @@
+import '../widgets/watch_earn_control.dart';
+import '../../../../core/widgets/daketi_logo.dart';
 import '../../../../core/widgets/city_name_banner.dart';
 import '../../../../core/widgets/player_photo.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../../core/widgets/city_card_back.dart';
-import '../../../../core/widgets/game_alert_dialog.dart';
 import '../widgets/match_player_identity.dart';
 import '../../../tables/domain/table_match_selection.dart';
 import '../../../tables/domain/table_room.dart';
@@ -330,9 +331,9 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       reactionsOpen = false;
       sendingReaction = true;
     });
-    showReaction(playerId, reaction);
     // Solo reactions are local; there are no remote players to notify.
     if (!session.isMultiplayer) {
+      showReaction(playerId, reaction);
       setState(() => sendingReaction = false);
       return;
     }
@@ -341,7 +342,9 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         .sendChatMessage(message);
     if (!mounted) return;
     setState(() => sendingReaction = false);
-    if (!sent) {
+    if (sent) {
+      showReaction(playerId, reaction);
+    } else {
       _message('Reaction could not reach the other players.');
     }
   }
@@ -392,8 +395,10 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                   ),
                   InkWell(
                     onTap: () => Navigator.of(dialogContext).pop(),
-                    borderRadius: BorderRadius.circular(6),
-                    child: const Padding(
+                    customBorder: const CircleBorder(),
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(color: Color(0xFF30251B), shape: BoxShape.circle),
+                      child: Padding(
                       padding: EdgeInsets.all(5),
                       child: Icon(
                         Icons.close_rounded,
@@ -404,7 +409,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                           Shadow(color: Colors.black, blurRadius: 2),
                         ],
                       ),
-                    ),
+                    )),
                   ),
                 ],
               ),
@@ -499,9 +504,18 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     });
   }
 
-  void returnToOverviewAfterConnectionFailure() {
+  Future<void> returnToOverviewAfterConnectionFailure() async {
     if (isLeavingDisconnectedGame || !mounted) return;
     isLeavingDisconnectedGame = true;
+    final session = ref.read(gameControllerProvider);
+    if (!session.isMultiplayer && (session.game?.entryFee ?? 0) == 0) {
+      final name = session.playerName ?? 'Player';
+      await ref.read(gameControllerProvider.notifier).leaveMatch();
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, AppRoutes.tables, (_) => false,
+          arguments: OfflineCitySelection(name));
+      return;
+    }
     Navigator.pushNamedAndRemoveUntil(
       context,
       AppRoutes.home,
@@ -545,12 +559,16 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    final session = ref.read(gameControllerProvider);
     await ref.read(gameControllerProvider.notifier).leaveMatch();
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(
       context,
-      AppRoutes.home,
+      session.isOffline ? AppRoutes.tables : AppRoutes.home,
       (_) => false,
+      arguments: session.isOffline
+          ? OfflineCitySelection(session.playerName ?? 'Player')
+          : null,
     );
   }
 
@@ -558,8 +576,14 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   Widget build(BuildContext context) {
     ref.listen(gameControllerProvider, (previous, next) {
       if (previous?.hasEnded != true && next.hasEnded) {
-        Navigator.pushNamed(context, AppRoutes.results,
-            arguments: ModalRoute.of(context)?.settings.arguments);
+        if (next.isOffline) {
+          Navigator.pushNamedAndRemoveUntil(
+              context, AppRoutes.tables, (_) => false,
+              arguments: OfflineCitySelection(next.playerName ?? 'Player'));
+        } else {
+          Navigator.pushNamed(context, AppRoutes.results,
+              arguments: ModalRoute.of(context)?.settings.arguments);
+        }
       }
       if (previous?.recoveryFailed != true && next.recoveryFailed) {
         returnToOverviewAfterConnectionFailure();
@@ -639,6 +663,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                       : _Board(
                           playedCardOrigin: playedCardOrigin,
                           session: session,
+                          soloSeed: session.isMultiplayer ? null : ref.watch(soloPortraitSeedProvider(session.gameId ?? game.gameId)).asData?.value,
                           game: game,
                           player: player,
                           selected: selectedCardId,
@@ -795,6 +820,7 @@ class _Board extends StatelessWidget {
   const _Board(
       {required this.playedCardOrigin,
       required this.session,
+      required this.soloSeed,
       required this.game,
       required this.player,
       required this.selected,
@@ -820,6 +846,7 @@ class _Board extends StatelessWidget {
       required this.onExit});
   final Offset playedCardOrigin;
   final GameSessionState session;
+  final int? soloSeed;
   final DaketiGame game;
   final GamePlayer? player;
   final String? selected;
@@ -893,6 +920,7 @@ class _Board extends StatelessWidget {
     }
     final identities = matchPlayerIdentities(
         game, session.playerId, session.gameId ?? game.gameId,
+        soloSeed: soloSeed,
         city: switch (ModalRoute.of(context)?.settings.arguments) {
           TableMatchSelection selection => selection.room.artwork,
           _ => game.city,
@@ -920,7 +948,7 @@ class _Board extends StatelessWidget {
       isFourPlayerMatch ? 332 : 315,
       isFourPlayerMatch ? 44 : 49,
     );
-    const leftPileOrigin = Offset(174, 204);
+    const leftPileOrigin = Offset(154, 184);
     const rightPileOrigin = Offset(844 - 69 - 57, 158);
     const localPileOrigin = Offset(294, 390 - 10 - 82);
     GameAction? actionOfType(GameActionType type) {
@@ -966,19 +994,19 @@ class _Board extends StatelessWidget {
           ),
         ),
       ),
-      Positioned(
-          left: 13,
-          top: 12,
-          child: _Room(room: session.gameId ?? game.gameId, round: game.round)),
+      const Positioned(
+          left: 13, top: 12,
+          child: IgnorePointer(child: DaketiLogo(width: 116, height: 45))),
       if (ModalRoute.of(context)?.settings.arguments
           case TableMatchSelection selection)
         Positioned(
-          left: 13,
+          left: 0,
+          right: 0,
           bottom: 12,
-          width: 120,
+          width: null,
           height: 44,
           child: IgnorePointer(
-            child: CityNameBanner(name: selection.room.title),
+            child: Center(child: SizedBox(width: 120, child: CityNameBanner(name: selection.room.title))),
           ),
         ),
       Positioned(
@@ -989,9 +1017,9 @@ class _Board extends StatelessWidget {
           color: const Color(0xF21B140D),
           surfaceTintColor: Colors.transparent,
           elevation: 12,
-          offset: const Offset(0, 52),
-          constraints: const BoxConstraints(minWidth: 204, maxWidth: 204),
-          menuPadding: const EdgeInsets.symmetric(vertical: 12),
+          offset: const Offset(0, 40),
+          constraints: const BoxConstraints(minWidth: 164, maxWidth: 164),
+          menuPadding: const EdgeInsets.symmetric(vertical: 6),
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
               side: const BorderSide(color: _gold, width: 1.2)),
@@ -999,22 +1027,6 @@ class _Board extends StatelessWidget {
           onSelected: (action) {
             if (action == 'leave') {
               onExit();
-            } else if (action == 'opening' && game.opening != null) {
-              showDialog<void>(
-                  context: context,
-                  builder: (context) => GameAlertDialog(
-                          title: const Text('Opening cards'),
-                          maxWidth: 640,
-                          content: SizedBox(
-                              width: 580,
-                              child: OpeningCardsHistory(
-                                  game: game,
-                                  cardBuilder: (card) => _Card(card, 54, 80))),
-                          actions: [
-                            TextButton(
-                                onPressed: () => Navigator.pop(context),
-                                child: const Text('Close'))
-                          ]));
             } else if (action == 'settings') {
               Navigator.pushNamed(context, AppRoutes.settings);
             }
@@ -1032,33 +1044,30 @@ class _Board extends StatelessWidget {
                         fontWeight: FontWeight.w600)),
               ),
             ),
-            if (game.opening != null)
-              const PopupMenuItem(
-                  value: 'opening', child: Text('Opening cards')),
             const PopupMenuItem(
               value: 'settings',
-              height: 54,
-              child: IgnorePointer(
+              height: 44,
+              child: Center(child: IgnorePointer(
                   child: GameButton(
                 text: 'Settings',
                 icon: Icons.settings_outlined,
-                width: 172,
-                fontSize: 17,
+                width: 130,
+                fontSize: 15,
                 onTap: null,
-              )),
+              ))),
             ),
             const PopupMenuItem(
               value: 'leave',
-              height: 54,
-              child: IgnorePointer(
+              height: 44,
+              child: Center(child: IgnorePointer(
                   child: GameButton(
                 text: 'Leave Match',
                 icon: Icons.logout,
-                width: 172,
-                fontSize: 17,
+                width: 130,
+                fontSize: 15,
                 onTap: null,
                 backgroundTint: Color(0xFFAC3826),
-              )),
+              ))),
             ),
           ],
           child: const _Square(icon: Icons.menu),
@@ -1112,8 +1121,8 @@ class _Board extends StatelessWidget {
             )),
       if (leftOpponent != null)
         Positioned(
-            left: 67,
-            top: 164,
+            left: 47,
+            top: 144,
             child: Transform.scale(
               scale: 1,
               alignment: Alignment.topLeft,
@@ -1348,6 +1357,13 @@ class _Board extends StatelessWidget {
             child: OpeningCardsReveal(
                 key: ValueKey('opening-${game.gameId}'),
                 game: game,
+                starterAvatar: PlayerPhoto(
+                  url: game.opening!.starterId == session.playerId
+                      ? ProviderScope.containerOf(context, listen: false).read(authControllerProvider).user?.imageUrl
+                      : null,
+                  fallbackAsset: game.opening!.starterId == session.playerId
+                      ? null : identities[game.opening!.starterId]?.avatarAsset,
+                ),
                 cardBuilder: (card) => _Card(card, 61, 91),
                 onComplete: onTableDealt)),
       if (openingDealPhase == 0)
@@ -1358,6 +1374,7 @@ class _Board extends StatelessWidget {
               : math.max(player!.handCount, player!.hand.length).clamp(1, 5),
           onComplete: onHandsDealt,
         ),
+      const Positioned(right: 47, top: 12, child: WatchEarnControl()),
     ]);
   }
 }
@@ -1520,32 +1537,17 @@ class _Square extends StatelessWidget {
   final IconData icon;
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 48,
-        height: 45,
-        child: _Panel(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Center(child: Icon(icon, color: _cream, size: 23)),
+        width: 28,
+        height: 28,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xDB29241F),
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: const Color(0x8C8A6B49)),
+          ),
+          child: Center(child: Icon(icon, color: const Color(0xFFFF8500), size: 18)),
         ),
       );
-}
-
-class _Room extends StatelessWidget {
-  const _Room({required this.room, required this.round});
-  final String room;
-  final int round;
-  @override
-  Widget build(BuildContext context) => SizedBox(
-      width: 70,
-      child: _Panel(
-          child: Column(children: [
-        const Text('TABLE ID', style: TextStyle(fontSize: 8, color: _cream)),
-        Text(room.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 9)),
-        const Divider(height: 8, color: _darkGold),
-        Text('ROUND $round', style: const TextStyle(fontSize: 8, color: _cream))
-      ])));
 }
 
 class _Seat extends StatelessWidget {
@@ -1769,7 +1771,8 @@ class _MedallionState extends State<_Medallion> with WidgetsBindingObserver {
       fallbackStart = DateTime.now().millisecondsSinceEpoch;
       // Every presented move gets a full turn, even if the server timestamp
       // is stale. Finishing the steal animation starts a fresh countdown.
-      useFallbackStart = widget.game.opening == null;
+      useFallbackStart = widget.game.opening == null ||
+          useFallbackStart || moveAccepted;
       lastAlert = null;
       timeoutSent = false;
       remaining = calculateRemaining();
@@ -1892,6 +1895,7 @@ class _MedallionState extends State<_Medallion> with WidgetsBindingObserver {
                                   widget.player!.userId == user.id);
                           return PlayerPhoto(
                               url: belongsToUser ? user.imageUrl : null,
+                              zoom: 1,
                               fallbackAsset: widget.isLocal
                                   ? null
                                   : widget.avatarAsset ??

@@ -1,4 +1,18 @@
 import 'table_room.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+final lastSelectedCityProvider = StateProvider<TableRoom?>((ref) => null);
+
+class OfflineCitySelection {
+  const OfflineCitySelection(this.playerName);
+  final String playerName;
+}
+
+class OfflineRoomSelection {
+  const OfflineRoomSelection(this.room, this.playerName);
+  final TableRoom room;
+  final String playerName;
+}
 
 enum TableTier {
   silver('ADDA', 'LOW STAKES', '100', '0', 'STARTER'),

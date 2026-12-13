@@ -70,7 +70,7 @@ class _RoomCodeInputState extends State<RoomCodeInput> {
                   border: Border.all(
                       color: focus.hasFocus && i == active
                           ? const Color(0xFFFF8500)
-                          : const Color(0xFF756B60),
+                          : const Color(0xFF9A511C),
                       width: focus.hasFocus && i == active ? 2 : 1),
                 ),
                 child: Text(

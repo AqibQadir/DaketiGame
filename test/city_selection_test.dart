@@ -25,7 +25,7 @@ void main() {
         .transform
         .storage[0];
     expect(tester.widget<PageView>(pages).controller!.viewportFraction, 1 / 3);
-    expect(find.text('MULTIPLAYER'), findsOneWidget);
+    expect(find.text('APNA ADDA'), findsOneWidget);
     expect(scale(1), 1);
     expect(scale(0), lessThan(1));
     expect(scale(2), lessThan(1));

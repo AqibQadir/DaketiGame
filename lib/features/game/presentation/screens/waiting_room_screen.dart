@@ -10,6 +10,10 @@ import '../../../../core/widgets/game_alert.dart';
 import '../../../../core/widgets/game_button.dart';
 import '../../../../core/widgets/game_close_button.dart';
 import '../../../../core/widgets/glass_panel.dart';
+import '../../../../core/widgets/player_photo.dart';
+import '../../../../core/constants/app_assets.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../friends/domain/friends_controller.dart';
 import '../../domain/models/daketi_game.dart';
 import '../controllers/game_controller.dart';
 import '../controllers/custom_room_details.dart';
@@ -65,6 +69,8 @@ class _WaitingRoomScreenState extends ConsumerState<WaitingRoomScreen> {
       _openGameIfStarted(next);
     });
     final session = ref.watch(gameControllerProvider);
+    final user = ref.watch(authControllerProvider).user;
+    final friends = ref.watch(friendsProvider).friends;
     final game = session.game;
     final details = ref.watch(customRoomDetailsProvider);
     final roomDetails = details?.gameId == session.gameId ? details : null;
@@ -80,7 +86,8 @@ class _WaitingRoomScreenState extends ConsumerState<WaitingRoomScreen> {
     return Scaffold(
       body: GameBackground(
         imageAsset: (TableRoomDetails.forCity(game?.city) ?? roomDetails?.city)
-            ?.tableAsset(advanced: const ['platinum', 'diamond'].contains(game?.stage)),
+            ?.tableAsset(
+                advanced: const ['platinum', 'diamond'].contains(game?.stage)),
         child: SafeArea(
           child: Stack(
             children: [
@@ -97,40 +104,30 @@ class _WaitingRoomScreenState extends ConsumerState<WaitingRoomScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (roomDetails != null) ...[
-                          Text(roomDetails.name,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                  fontFamily: 'Dirty Brush', fontSize: 24)),
-                          Text(roomDetails.city.cityName,
-                              style: const TextStyle(color: AppColors.orange)),
-                          const SizedBox(height: 8),
-                        ],
-                        if ((game?.entryFee ?? 0) > 0) ...[
-                          Text('${game!.city?.toUpperCase()} • $stageTitle',
-                              style: const TextStyle(color: AppColors.orange)),
-                          Text(
-                              '${game.entryFee} coins each • ${game.entryFee * capacity} coin pot'),
-                          const Text(
-                              'Stakes are held only when everyone is ready.',
-                              style: TextStyle(fontSize: 10)),
-                        ],
                         const Text(
                           'PRIVATE TEAM ROOM',
                           style: TextStyle(
                               fontFamily: 'Dirty Brush', fontSize: 28),
                         ),
+                        if (roomDetails != null)
+                          Text(roomDetails.name,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                  color: Colors.white70, fontSize: 12)),
+                        if ((game?.entryFee ?? 0) > 0) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                              '${game!.city?.toUpperCase()} • $stageTitle • ${game.entryFee} coins each',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                  color: AppColors.orange, fontSize: 12)),
+                        ],
                         const SizedBox(height: 8),
                         TextButton.icon(
                             onPressed: () =>
                                 Navigator.pushNamed(context, AppRoutes.friends),
                             icon: const Icon(Icons.person_add_alt),
                             label: const Text('Invite friends')),
-                        const Text(
-                          'SHARE THIS CODE WITH YOUR TEAM',
-                          style: TextStyle(color: Colors.white60, fontSize: 10),
-                        ),
-                        const SizedBox(height: 8),
                         InkWell(
                           onTap: () {
                             Clipboard.setData(
@@ -171,53 +168,74 @@ class _WaitingRoomScreenState extends ConsumerState<WaitingRoomScreen> {
                           ),
                         ),
                         const SizedBox(height: 18),
-                        for (final player in game?.players ?? const [])
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 7),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.tile,
-                              border: Border.all(color: AppColors.tileBorder),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              children: [
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 12,
+                          runSpacing: 8,
+                          children:
+                              List.generate(capacity.clamp(0, 4), (index) {
+                            final players = game?.players ?? const [];
+                            final player =
+                                index < players.length ? players[index] : null;
+                            String? photoUrl = player?.imageUrl;
+                            if (player != null &&
+                                player.id == session.playerId) {
+                              photoUrl = user?.imageUrl ?? photoUrl;
+                            } else if (player?.userId != null) {
+                              for (final friend in friends) {
+                                if (friend.id == player!.userId) {
+                                  photoUrl ??= friend.imageUrl;
+                                  break;
+                                }
+                              }
+                            }
+                            return SizedBox(
+                              width: 82,
+                              child: Column(children: [
                                 CircleAvatar(
-                                  radius: 13,
+                                  radius: 22,
                                   backgroundColor: AppColors.tileBorder,
-                                  child: Text(
-                                    player.name.isEmpty
-                                        ? '?'
-                                        : player.name[0].toUpperCase(),
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
+                                  child: player == null
+                                      ? null
+                                      : ClipOval(
+                                          child: SizedBox.expand(
+                                            child: PlayerPhoto(
+                                              url: photoUrl,
+                                              fallbackAsset:
+                                                  AppAssets.playerAvatar,
+                                            ),
+                                          ),
+                                        ),
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    player.id == session.playerId
-                                        ? '${player.name}  (YOU)'
-                                        : player.name,
-                                  ),
-                                ),
+                                const SizedBox(height: 4),
                                 Text(
-                                  player.isReady ? 'READY' : 'NOT READY',
-                                  style: TextStyle(
-                                    color: player.isReady
-                                        ? AppColors.green
-                                        : AppColors.orange,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                                    player == null
+                                        ? 'WAITING'
+                                        : player.id == session.playerId
+                                            ? '${player.name} (YOU)'
+                                            : player.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold)),
+                                Text(
+                                    player == null
+                                        ? 'Waiting…'
+                                        : player.isReady
+                                            ? 'READY'
+                                            : 'NOT READY',
+                                    style: TextStyle(
+                                        fontSize: 9,
+                                        color: player?.isReady == true
+                                            ? AppColors.green
+                                            : Colors.white60)),
+                              ]),
+                            );
+                          }),
+                        ),
+                        const SizedBox(height: 10),
                         Text(
                           '$playerCount/$capacity TEAM MEMBERS',
                           style: TextStyle(

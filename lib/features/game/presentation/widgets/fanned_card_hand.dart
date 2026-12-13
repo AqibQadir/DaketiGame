@@ -75,7 +75,7 @@ class FannedCardHand extends StatelessWidget {
           final selected = card.id == selectedCardId;
 
           return AnimatedPositioned(
-            key: ValueKey(card.id),
+            key: card.isHidden ? ValueKey('hidden-card-$index') : ValueKey(card.id),
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
             left: count == 1

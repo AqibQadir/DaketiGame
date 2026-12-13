@@ -9,6 +9,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'profile_setup_gate_test.dart' show FakeAuth;
 
 void main() {
+  testWidgets('Home hides the offline shortcut',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(844, 390));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        onlinePlayersProvider.overrideWith((ref) async => 42),
+        authControllerProvider.overrideWith(
+            (ref) => FakeAuth(const AuthState(isRestoring: false))),
+      ],
+      child: MaterialApp(
+          home: const HomeScreen(),
+          onGenerateRoute: (settings) {
+            if (settings.name == AppRoutes.tables) {
+              return MaterialPageRoute<void>(
+                  builder: (_) => const Scaffold(body: Text('OFFLINE CITIES')));
+            }
+            return null;
+          }),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('PLAY OFFLINE'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
       'Home gives city cards full width without guest or shop shortcuts',
       (tester) async {

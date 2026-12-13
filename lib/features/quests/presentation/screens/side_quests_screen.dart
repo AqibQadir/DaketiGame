@@ -14,8 +14,15 @@ class SideQuestsScreen extends ConsumerStatefulWidget {
 }
 
 class _SideQuestsScreenState extends ConsumerState<SideQuestsScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   Timer? _timer;
+  late final AnimationController _coinFlight;
+  OverlayEntry? _coinOverlay;
+  final _balanceKey = GlobalKey();
+  final Map<String, GlobalKey> _claimKeys = {};
+  int? _shownBalance;
+  int? _balanceStart;
+  int _balanceRevision = 0;
   String? _claiming;
   bool _resetRequested = false;
   DateTime? _lastResetAttempt;
@@ -23,6 +30,7 @@ class _SideQuestsScreenState extends ConsumerState<SideQuestsScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _coinFlight = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       final data = ref.read(dailyMissionsProvider).asData?.value;
@@ -50,30 +58,78 @@ class _SideQuestsScreenState extends ConsumerState<SideQuestsScreen>
 
   @override
   void dispose() {
+    _coinOverlay?.remove();
+    _coinFlight.dispose();
     _timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   Future<void> _claim(DailyMission mission) async {
-    setState(() => _claiming = mission.key);
+    final before = ref.read(dailyMissionsProvider).asData?.value.balance;
+    setState(() { _claiming = mission.key; _shownBalance = before; });
     try {
       final credited =
           await ref.read(dailyMissionsProvider.notifier).claim(mission.key);
       if (!mounted) return;
       if (credited > 0) {
         GameSoundService.coinsCollected();
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('$credited coins added to your wallet')));
+        final actual = ref.read(dailyMissionsProvider).asData?.value.balance;
+        await _animateCoins(mission.key);
+        if (!mounted) return;
+        setState(() {
+          _balanceStart = before ?? actual;
+          _shownBalance = actual;
+          _balanceRevision++;
+        });
+        final revision = _balanceRevision;
+        Future<void>.delayed(const Duration(milliseconds: 750), () {
+          if (mounted && revision == _balanceRevision && _claiming == null) {
+            setState(() { _shownBalance = null; _balanceStart = null; });
+          }
+        });
+      } else {
+        setState(() { _shownBalance = null; _balanceStart = null; });
       }
     } catch (error) {
+      _shownBalance = null;
+      _balanceStart = null;
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('$error')));
       }
     } finally {
-      if (mounted) setState(() => _claiming = null);
+      if (mounted) setState(() { _claiming = null; _shownBalance ??= ref.read(dailyMissionsProvider).asData?.value.balance; });
     }
+  }
+
+  Future<void> _animateCoins(String missionKey) async {
+    final source = _claimKeys[missionKey]?.currentContext?.findRenderObject();
+    final target = _balanceKey.currentContext?.findRenderObject();
+    final overlay = Overlay.maybeOf(context);
+    if (source is! RenderBox || target is! RenderBox || overlay == null) return;
+    final box = overlay.context.findRenderObject();
+    if (box is! RenderBox || !source.attached || !target.attached) return;
+    final start = source.localToGlobal(source.size.center(Offset.zero), ancestor: box);
+    final end = target.localToGlobal(target.size.center(Offset.zero), ancestor: box);
+    _coinOverlay?.remove();
+    _coinOverlay = OverlayEntry(builder: (_) => AnimatedBuilder(
+      animation: _coinFlight,
+      builder: (_, __) => Stack(children: [
+        for (var i = 0; i < 5; i++)
+          Builder(builder: (_) {
+            final t = ((_coinFlight.value - i * .07) / .72).clamp(0.0, 1.0);
+            final point = Offset.lerp(start + Offset((i - 2) * 6, 0), end, Curves.easeInOut.transform(t))!;
+            return Positioned(left: point.dx - 10, top: point.dy - 10 - 28 * 4 * t * (1 - t),
+              child: Opacity(opacity: t == 1 ? 0 : 1,
+                child: const Icon(Icons.monetization_on, color: Color(0xFFFF8500), size: 20)));
+          }),
+      ]),
+    ));
+    overlay.insert(_coinOverlay!);
+    try { await _coinFlight.forward(from: 0).orCancel; } on TickerCanceled { return; }
+    _coinOverlay?.remove();
+    _coinOverlay = null;
   }
 
   @override
@@ -99,6 +155,7 @@ class _SideQuestsScreenState extends ConsumerState<SideQuestsScreen>
                                 if (ModalRoute.of(context) is! GamePopupRoute)
                                   IconButton(
                                       tooltip: 'Close',
+                  style: IconButton.styleFrom(backgroundColor: const Color(0xFF30251B), foregroundColor: const Color(0xFFFFD699)),
                                       onPressed: () => Navigator.pop(context),
                                       icon: const Icon(Icons.close)),
                                 const Expanded(
@@ -107,6 +164,22 @@ class _SideQuestsScreenState extends ConsumerState<SideQuestsScreen>
                                             fontFamily: 'Dirty Brush',
                                             fontSize: 24,
                                             color: Color(0xFFFFC16B)))),
+                                if (missions.asData?.value case final data?)
+                                  Container(
+                                    key: _balanceKey,
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                    decoration: BoxDecoration(color: const Color(0xFF30251B), borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFF77533A))),
+                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                      const Icon(Icons.monetization_on, color: Color(0xFFFF8500), size: 18),
+                                      const SizedBox(width: 5),
+                                      TweenAnimationBuilder<int>(
+                                        key: ValueKey('mission-balance-$_balanceRevision'),
+                                        tween: IntTween(begin: _balanceStart ?? (_shownBalance ?? data.balance), end: _shownBalance ?? data.balance),
+                                        duration: const Duration(milliseconds: 700),
+                                        builder: (_, value, __) => Text('$value', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                      ),
+                                    ]),
+                                  ),
                                 TextButton.icon(
                                     onPressed: () => Navigator.pushNamed(
                                         context, AppRoutes.wallet),
@@ -248,6 +321,7 @@ class _SideQuestsScreenState extends ConsumerState<SideQuestsScreen>
                                                     ])),
                                                 const SizedBox(width: 16),
                                                 ElevatedButton(
+                                                    key: _claimKeys.putIfAbsent(mission.key, () => GlobalKey()),
                                                     style: ElevatedButton.styleFrom(
                                                         backgroundColor:
                                                             const Color(

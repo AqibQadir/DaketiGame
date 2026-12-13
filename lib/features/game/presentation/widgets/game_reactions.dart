@@ -35,6 +35,7 @@ class ReactionPicker extends StatelessWidget {
                       height: 30,
                       child: IconButton(
                           tooltip: 'Close reactions',
+                  style: IconButton.styleFrom(backgroundColor: const Color(0xFF30251B), foregroundColor: const Color(0xFFFFD699)),
                           padding: EdgeInsets.zero,
                           onPressed: onClose,
                           icon: const Icon(Icons.close,

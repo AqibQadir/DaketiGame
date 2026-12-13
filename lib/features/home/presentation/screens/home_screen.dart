@@ -8,16 +8,17 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/routes/app_routes.dart';
 import '../../../../core/widgets/game_background.dart';
 import '../../../../core/widgets/game_alert.dart';
-import '../../../../core/widgets/game_icon_button.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../access/presentation/access_controller.dart';
 import '../../../access/presentation/waitlist_screen.dart';
 import '../../../auth/presentation/controllers/guest_name_provider.dart';
 import '../../../tables/presentation/widgets/city_table_cards.dart';
+import '../../../../core/widgets/daketi_logo.dart';
 import '../../../game/presentation/controllers/game_controller.dart';
 import '../../../game/domain/models/daketi_game.dart';
 import '../../../wallet/domain/starting_balance.dart';
 import '../../../friends/domain/friends_controller.dart';
+import '../../../quests/presentation/widgets/daily_missions_button.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -118,9 +119,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: Stack(
           children: [
             Positioned(
-              left: 16,
+              right: 16,
               top: 12,
-              child: Semantics(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    onTap: () => Navigator.pushNamed(context, AppRoutes.wallet),
+                    child: buildCounter(icon: Icons.monetization_on, value: balance.coinLabel),
+                  ),
+                  const SizedBox(width: 10),
+                  Semantics(
                 button: true,
                 label: 'Open profile',
                 child: GestureDetector(
@@ -128,13 +137,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   onTap: () => Navigator.pushNamed(context, AppRoutes.profile),
                   child: Row(
                     children: [
-                      CircleAvatar(
-                        radius: 20,
+                      Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFFF8500), width: 2)),
+                        child: CircleAvatar(
+                        radius: 23,
                         backgroundColor: const Color(0xFFE0CDB9),
                         child: SizedBox.expand(
                             child: ClipOval(
                                 child: PlayerPhoto(url: user?.imageUrl))),
-                      ),
+                      )),
                       const SizedBox(width: 8),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,9 +157,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     ? guestName.toUpperCase()
                                     : 'GUEST PLAYER'),
                             style: const TextStyle(
-                              color: AppColors.orange,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 10,
+                              color: Color(0xFFFFD699),
+                              fontFamily: 'Dirty Brush',
+                              fontSize: 16,
                             ),
                           ),
                           Text(
@@ -155,32 +167,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 ? 'GUEST'
                                 : auth.stats.level == null
                                     ? 'PERSONAL'
-                                    : '${auth.stats.level!.name} • ${auth.stats.totalScore} PTS',
+                                    : '${auth.stats.level!.name} • Level ${auth.stats.level!.number}',
                             style: const TextStyle(fontSize: 10),
                           ),
+                          if (auth.stats.level case final level?) ...[
+                            const SizedBox(height: 3),
+                            SizedBox(
+                                width: 125,
+                                child: LinearProgressIndicator(
+                                    value:
+                                        level.isTop ? 1 : level.progress / 100,
+                                    minHeight: 4,
+                                    color: AppColors.orange,
+                                    backgroundColor: const Color(0xFF554539))),
+                            Text(
+                                level.isTop
+                                    ? 'Highest level reached'
+                                    : '${level.pointsToNext ?? 0} pts to ${level.nextName ?? 'next level'}',
+                                style: const TextStyle(
+                                    fontSize: 8, color: Colors.white70)),
+                          ],
                         ],
                       ),
                     ],
                   ),
                 ),
-              ),
-            ),
-            Positioned(
-              top: 12,
-              right: 18,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  GestureDetector(
-                      onTap: () =>
-                          Navigator.pushNamed(context, AppRoutes.wallet),
-                      child: buildCounter(
-                        icon: Icons.monetization_on,
-                        value: balance.coinLabel,
-                      )),
+                  ),
                 ],
               ),
             ),
+            const Positioned(
+                top: 12, left: 16, child: DaketiLogo(width: 116, height: 45)),
             const GameNavigationFooter(),
             if (!auth.isAuthenticated)
               const Positioned(
@@ -209,25 +226,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             Positioned(
               right: 18,
               bottom: 18,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                GameIconButton(
-                    icon: Icons.task_alt,
-                    label: 'Daily missions',
-                    showLabel: false,
-                    onTap: () => Navigator.pushNamed(
-                        context,
-                        auth.isAuthenticated
-                            ? AppRoutes.sideQuests
-                            : AppRoutes.login)),
-              ]),
+              child: const DailyMissionsButton(),
             ),
             const Positioned(
               left: 0,
               right: 0,
               top: 72,
-              bottom: 66,
+              bottom: 38,
               child: CityTableCards(),
             ),
+
           ],
         )),
       ),

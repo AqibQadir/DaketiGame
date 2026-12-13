@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../features/auth/data/auth_rest_client.dart';
 import '../config/daketi_firebase_options.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
@@ -85,9 +86,30 @@ class PushNotificationService {
     });
   }
 
+  static const _preferenceKey = 'push_notifications_enabled';
+
+  Future<bool> notificationsEnabled() async {
+    if (!isAvailable || _disposed) return false;
+    final prefs = await SharedPreferences.getInstance();
+    if (!(prefs.getBool(_preferenceKey) ?? true)) return false;
+    await _initialize();
+    final status = (await FirebaseMessaging.instance.getNotificationSettings())
+        .authorizationStatus;
+    return status == AuthorizationStatus.authorized ||
+        status == AuthorizationStatus.provisional;
+  }
+
+  Future<void> disableNotifications(String? accountToken) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_preferenceKey, false);
+    await unregister(accountToken);
+  }
+
   Future<void> bindAccount(String? token) async {
     _accountToken = token;
     if (token == null || !isAvailable) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (!(prefs.getBool(_preferenceKey) ?? true)) return;
     try {
       await _initialize();
       if (_disposed || _accountToken != token) return;
@@ -112,7 +134,11 @@ class PushNotificationService {
         settings.authorizationStatus != AuthorizationStatus.provisional) {
       return false;
     }
-    return _fetchAndRegister();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_preferenceKey, true);
+    final registered = await _fetchAndRegister();
+    if (!registered) await prefs.setBool(_preferenceKey, false);
+    return registered;
   }
 
   Future<bool> _fetchAndRegister() async {
@@ -134,6 +160,8 @@ class PushNotificationService {
   }
 
   Future<bool> _register() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!(prefs.getBool(_preferenceKey) ?? true)) return false;
     final token = _accountToken, device = _deviceToken;
     if (token == null || device == null || _disposed) return false;
     await api.request('POST', '/api/devices', token: token, body: {

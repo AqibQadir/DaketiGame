@@ -47,14 +47,18 @@ class GameButton extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.asset(
-                  backgroundAsset,
-                  fit: BoxFit.fill,
-                  filterQuality: FilterQuality.high,
-                  color: backgroundTint,
-                  colorBlendMode:
-                      backgroundTint != null ? BlendMode.srcIn : null,
-                ),
+                if (backgroundAsset == AppAssets.buttonBrush)
+                  CustomPaint(
+                      painter: _BrushPainter(backgroundTint ?? splatterColor))
+                else
+                  Image.asset(
+                    backgroundAsset,
+                    fit: BoxFit.fill,
+                    filterQuality: FilterQuality.high,
+                    color: backgroundTint,
+                    colorBlendMode:
+                        backgroundTint != null ? BlendMode.srcIn : null,
+                  ),
                 Center(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -105,4 +109,51 @@ class GameButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Resolution-independent brush shape, so buttons stay sharp on high-density screens.
+class _BrushPainter extends CustomPainter {
+  const _BrushPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 152, size.height / 39);
+    final path = Path()
+      ..moveTo(5, 10)
+      ..lineTo(12, 8)
+      ..lineTo(9, 5)
+      ..lineTo(25, 6)
+      ..quadraticBezierTo(36, 2, 48, 3)
+      ..lineTo(119, 3)
+      ..lineTo(133, 5)
+      ..lineTo(145, 8)
+      ..lineTo(138, 10)
+      ..lineTo(150, 12)
+      ..lineTo(143, 15)
+      ..lineTo(148, 19)
+      ..lineTo(142, 21)
+      ..lineTo(149, 25)
+      ..lineTo(140, 26)
+      ..lineTo(145, 31)
+      ..lineTo(134, 30)
+      ..lineTo(128, 34)
+      ..quadraticBezierTo(112, 37, 99, 36)
+      ..lineTo(28, 36)
+      ..lineTo(17, 34)
+      ..lineTo(8, 31)
+      ..lineTo(14, 28)
+      ..lineTo(3, 27)
+      ..lineTo(10, 23)
+      ..lineTo(4, 19)
+      ..lineTo(13, 17)
+      ..lineTo(3, 14)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_BrushPainter oldDelegate) => oldDelegate.color != color;
 }

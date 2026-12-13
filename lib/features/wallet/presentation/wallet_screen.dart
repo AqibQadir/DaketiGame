@@ -41,6 +41,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                             if (ModalRoute.of(context) is! GamePopupRoute)
                               IconButton(
                                   tooltip: 'Close wallet',
+                  style: IconButton.styleFrom(backgroundColor: const Color(0xFF30251B), foregroundColor: const Color(0xFFFFD699)),
                                   onPressed: () => Navigator.pop(context),
                                   icon: const Icon(Icons.close)),
                             const Expanded(

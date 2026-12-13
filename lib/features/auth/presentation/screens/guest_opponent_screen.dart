@@ -1,3 +1,6 @@
+import 'dart:math';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../../game/presentation/widgets/match_player_identity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +11,8 @@ import '../../../../core/widgets/game_alert.dart';
 import '../../../../core/widgets/game_button.dart';
 import '../../../../core/widgets/game_close_button.dart';
 import '../../../../core/widgets/glass_panel.dart';
+import '../../../../core/widgets/player_photo.dart';
+import '../controllers/auth_controller.dart';
 import '../../../game/presentation/controllers/game_controller.dart';
 import '../../../tables/domain/table_match_selection.dart';
 import '../../../tables/domain/table_room.dart';
@@ -32,24 +37,42 @@ class GuestOpponentScreen extends ConsumerStatefulWidget {
 }
 
 class _GuestOpponentScreenState extends ConsumerState<GuestOpponentScreen> {
+  final int portraitSeed = Random().nextInt(30);
   int opponents = 2;
   String difficulty = 'master';
+  bool offline = false;
 
   Future<void> startGame() async {
     if (widget.multiplayerStake != null) {
       Navigator.pop(context, opponents);
       return;
     }
-    final success =
-        await ref.read(gameControllerProvider.notifier).createSoloGame(
-              playerName: widget.playerName,
-              aiCount: 2,
-              city: widget.tableSelection?.room.artwork,
-              stage: widget.tableSelection?.tier.name,
-              difficulty: widget.tableSelection?.difficulty ?? difficulty,
-            );
+    final game = ref.read(gameControllerProvider.notifier);
+    final success = offline
+        ? await game.createOfflineSoloGame(
+            playerName: widget.playerName,
+            city: widget.tableSelection?.room.artwork,
+            stage: widget.tableSelection?.tier.name,
+            difficulty: widget.tableSelection?.difficulty ?? difficulty,
+          )
+        : await game.createSoloGame(
+            playerName: widget.playerName,
+            aiCount: 2,
+            city: widget.tableSelection?.room.artwork,
+            stage: widget.tableSelection?.tier.name,
+            difficulty: widget.tableSelection?.difficulty ?? difficulty,
+          );
     if (!mounted) return;
     if (success) {
+      final gameId = ref.read(gameControllerProvider).gameId;
+      if (gameId != null) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setInt('solo_portraits_$gameId', portraitSeed);
+          ref.invalidate(soloPortraitSeedProvider(gameId));
+        } catch (_) {}
+      }
+      if (!mounted) return;
       Navigator.pushNamedAndRemoveUntil(
         context,
         AppRoutes.game,
@@ -69,6 +92,7 @@ class _GuestOpponentScreenState extends ConsumerState<GuestOpponentScreen> {
   @override
   Widget build(BuildContext context) {
     final loading = ref.watch(gameControllerProvider).isLoading;
+    if (widget.multiplayerStake == null) return _buildSolo(loading);
     return Scaffold(
       body: GameBackground(
         child: SizedBox.expand(
@@ -255,6 +279,23 @@ class _GuestOpponentScreenState extends ConsumerState<GuestOpponentScreen> {
                             ),
                           ],
                         ),
+                      if (widget.multiplayerStake == null)
+                        Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Checkbox(
+                                  activeColor: const Color(0xFFFF8500),
+                                  value: offline,
+                                  onChanged: loading
+                                      ? null
+                                      : (v) =>
+                                          setState(() => offline = v ?? false)),
+                              const Flexible(
+                                  child: Text(
+                                      'OFFLINE PRACTICE • NO COINS OR UNLOCKS',
+                                      style: TextStyle(
+                                          fontSize: 9, color: Colors.white70))),
+                            ]),
                       const Spacer(),
                       GameButton(
                         text: 'Play',
@@ -272,6 +313,126 @@ class _GuestOpponentScreenState extends ConsumerState<GuestOpponentScreen> {
       ),
     );
   }
+
+  Widget _buildSolo(bool loading) {
+    final tier = widget.tableSelection?.tier;
+    final opponentName = tier?.difficultyLabel ??
+        (difficulty == 'beginner' ? 'Baccha' : 'Ustaad');
+    return Scaffold(
+      body: GameBackground(
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(
+              width: 844,
+              height: 390,
+              child: Stack(children: [
+                Positioned(
+                    left: 20,
+                    top: 18,
+                    child: GameCloseButton(
+                        size: 54, onTap: Navigator.of(context).pop)),
+                Center(
+                    child: GlassPanel(
+                  width: 430,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 32, vertical: 18),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text('${opponentName.toUpperCase()} CHALLENGE',
+                            style: const TextStyle(
+                                color: AppColors.orange,
+                                fontSize: 25,
+                                fontFamily: 'Dirty Brush')),
+                        const SizedBox(height: 4),
+                        const Text('DUM HAI TOH KHEL KE DIKHAO!',
+                            style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 7),
+                        Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              _playerSeat('You', PlayerPhoto(url: ref.watch(authControllerProvider).user?.imageUrl)),
+                              _playerSeat(
+                                  '$opponentName 1', Image.asset(soloPortraits(portraitSeed)[0].avatarAsset, fit: BoxFit.cover)),
+                              _playerSeat(
+                                  '$opponentName 2', Image.asset(soloPortraits(portraitSeed)[1].avatarAsset, fit: BoxFit.cover)),
+                            ]),
+                        const SizedBox(height: 5),
+                        Text(
+                            '${(widget.tableSelection?.room.cityName ?? 'Practice').toUpperCase()} • FREE PRACTICE',
+                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 4),
+                        const Text('COINS AT RISK: 0', style: TextStyle(color: Color(0xFFFF8500), fontSize: 12, fontWeight: FontWeight.bold)),
+                        if (tier == null)
+                          Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                _DifficultyOption(
+                                    label: 'BEGINNER',
+                                    selected: difficulty == 'beginner',
+                                    onTap: () => setState(
+                                        () => difficulty = 'beginner')),
+                                const SizedBox(width: 8),
+                                _DifficultyOption(
+                                    label: 'MASTER',
+                                    selected: difficulty == 'master',
+                                    onTap: () =>
+                                        setState(() => difficulty = 'master')),
+                              ]),
+                        Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Checkbox(
+                                  value: offline,
+                                  onChanged: loading
+                                      ? null
+                                      : (value) => setState(
+                                          () => offline = value ?? false)),
+                              const Text('PLAY OFFLINE',
+                                  style: TextStyle(
+                                      color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                              IconButton(
+                                  tooltip: 'About offline practice',
+                                  iconSize: 18,
+                                  onPressed: () => showGameAlert(context,
+                                      'Offline games do not earn coins, mission progress, city unlocks, points, or history.',
+                                      title: 'OFFLINE PRACTICE'),
+                                  icon: const Icon(Icons.info_outline,
+                                      color: Colors.white70)),
+                            ]),
+                        if (offline)
+                          const Text('No rewards or progress',
+                              style: TextStyle(
+                                  color: Color(0xFFFFC16B), fontSize: 10)),
+                    const SizedBox(height: 6),
+                    GameButton(
+                      text: 'Chalo Khelein!',
+                      width: 160,
+                      fontSize: 18,
+                      isLoading: loading,
+                      onTap: loading ? null : startGame,
+                    ),
+                  ]),
+                )),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _playerSeat(String label, Widget image) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 13),
+        child: Column(children: [
+          CircleAvatar(
+              radius: 23,
+              backgroundColor: const Color(0xFF33251C),
+              child: ClipOval(child: SizedBox.expand(child: image))),
+          const SizedBox(height: 5),
+          Text(label.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+        ]),
+      );
 }
 
 class _DifficultyOption extends StatelessWidget {

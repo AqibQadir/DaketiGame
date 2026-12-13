@@ -11,7 +11,7 @@ import 'multiplayer_game_flow_test.dart' show FlowController;
 class TimerController extends FlowController {
   TimerController() : super(count: 2, resumed: true);
 
-  void move({required String actor, required bool stolen}) {
+  void move({required String actor, required bool stolen, bool withOpening = false}) {
     state = state.copyWith(
       turnTimerRevision: state.turnTimerRevision + 1,
       game: DaketiGame.fromJson({
@@ -19,6 +19,7 @@ class TimerController extends FlowController {
         'status': 'playing',
         'currentPlayerId': actor,
         'turnStartTime': DateTime.now().millisecondsSinceEpoch - 60000,
+        if (withOpening) 'opening': {'revealMs': 1200, 'starterId': 'p0', 'rounds': []},
         'deckCount': 20,
         'table': ['3H', '4D'],
         'players': [
@@ -60,7 +61,7 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 1));
 
-    controller.move(actor: 'p0', stolen: false);
+    controller.move(actor: 'p0', stolen: false, withOpening: true);
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pump(const Duration(milliseconds: 1));
     expect(ringProgress(tester), greaterThan(.95));
